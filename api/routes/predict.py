@@ -1,0 +1,3 @@
+"""
+Predict module for RetinaFormer.
+"""

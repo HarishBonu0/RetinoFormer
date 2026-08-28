@@ -1,0 +1,3 @@
+"""
+Resize module for RetinaFormer.
+"""

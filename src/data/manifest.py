@@ -1,0 +1,3 @@
+"""
+Manifest module for RetinaFormer.
+"""

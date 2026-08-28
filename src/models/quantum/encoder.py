@@ -1,0 +1,3 @@
+"""
+Encoder module for RetinaFormer.
+"""

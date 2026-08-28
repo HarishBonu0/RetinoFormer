@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.env
+venv/
+env/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints
+
+# Outputs & Logs
+outputs/
+experiments/*/
+!experiments/README.md
+!experiments/experiment_log.csv
+models/*/
+!models/README.md
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+.DS_Store

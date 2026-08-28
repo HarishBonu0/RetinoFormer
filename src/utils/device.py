@@ -1,0 +1,3 @@
+"""
+Device module for RetinaFormer.
+"""
