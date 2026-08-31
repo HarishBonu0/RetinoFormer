@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useMemo } from 'react';
 import { X, ChevronRight, ChevronLeft, Check } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAppState } from '../context/AppStateContext';
@@ -20,12 +20,12 @@ export default function GuidedTour() {
     } catch (e) {}
   }, [state.showOnboarding, setShowOnboarding]);
 
-  const steps = [
+  const steps = useMemo(() => [
     { text: t('onboarding.step_home'), target: 'a[href="#/"]' },
     { text: t('onboarding.step_analyze'), target: 'a[href="#/analyze"]' },
     { text: t('onboarding.step_learn'), target: 'a[href="#/learn"]' },
     { text: t('onboarding.step_language'), target: '.header-actions .language-selector' },
-  ];
+  ], [t]);
 
   const updateRect = useCallback(() => {
     if (step >= 0 && step < steps.length) {
@@ -99,6 +99,8 @@ export default function GuidedTour() {
           zIndex: 'var(--z-tour)', 
           alignItems: targetRect ? 'flex-start' : 'center',
           background: 'transparent',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
           pointerEvents: targetRect ? 'none' : 'auto' // allow clicking through highlight hole
         }}
       >
