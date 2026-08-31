@@ -9,11 +9,11 @@ export default function AboutPage() {
   const reveal = useScrollReveal();
 
   const pipelineSteps = [
-    { icon: Eye, title: 'Fundus Image Capture', desc: 'High-resolution retinal image is captured and uploaded to the platform.' },
-    { icon: Server, title: 'Preprocessing', desc: 'Image is standardized, normalized, and enhanced to highlight retinal structures.' },
-    { icon: Brain, title: 'Feature Extraction', desc: 'Vision Transformers (ViT) analyze both global context and local fine-grained details.' },
-    { icon: Target, title: 'Classification', desc: 'The model predicts the severity grade on the 5-point international clinical scale.' },
-    { icon: Zap, title: 'Explainability', desc: 'Grad-CAM generates a heatmap overlay highlighting the regions that influenced the decision.' }
+    { icon: Eye, title: t('about.step1_title'), desc: t('about.step1_desc') },
+    { icon: Server, title: t('about.step2_title'), desc: t('about.step2_desc') },
+    { icon: Brain, title: t('about.step3_title'), desc: t('about.step3_desc') },
+    { icon: Target, title: t('about.step4_title'), desc: t('about.step4_desc') },
+    { icon: Zap, title: t('about.step5_title'), desc: t('about.step5_desc') }
   ];
 
   return (
@@ -25,9 +25,9 @@ export default function AboutPage() {
         <div className="container container-narrow" style={{ position: 'relative', zIndex: 1 }}>
           <div className="section-header reveal" ref={reveal}>
             <span className="text-overline">{t('nav.about')}</span>
-            <h1 className="text-h1 mt-2 mb-4">AI-Assisted<br /><span className="text-gradient">Healthcare Platform</span></h1>
+            <h1 className="text-h1 mt-2 mb-4">{t('about.hero_title_1')}<br /><span className="text-gradient">{t('about.hero_title_2')}</span></h1>
             <p className="text-body text-lg max-w-600 mx-auto">
-              RetinaFormer bridges the gap between advanced artificial intelligence and clinical ophthalmology, providing accessible, explainable diabetic retinopathy screening.
+              {t('about.hero_desc')}
             </p>
           </div>
         </div>
@@ -43,7 +43,7 @@ export default function AboutPage() {
             }}>
               <img 
                 src="/assets/methodology.png" 
-                alt="Inside RetinaFormer Methodology" 
+                alt={t('about.methodology_alt')} 
                 style={{ 
                   width: '100%', 
                   height: 'auto', 
@@ -61,8 +61,8 @@ export default function AboutPage() {
       <section className="page-section" style={{ background: 'var(--surface-elevated)' }}>
         <div className="container">
           <div className="text-center mb-12 reveal" ref={reveal}>
-            <h2 className="text-h2 mb-4">How RetinaFormer Works</h2>
-            <p className="text-body max-w-600 mx-auto">Our pipeline utilizes state-of-the-art Vision Transformers to achieve expert-level accuracy.</p>
+            <h2 className="text-h2 mb-4">{t('about.how_it_works')}</h2>
+            <p className="text-body max-w-600 mx-auto">{t('about.how_it_works_desc')}</p>
           </div>
 
           <div className="pipeline-grid">
@@ -84,35 +84,35 @@ export default function AboutPage() {
       <section className="page-section">
         <div className="container container-narrow reveal" ref={reveal}>
           <div className="card card-elevated" style={{ padding: 'var(--space-10)' }}>
-            <h2 className="text-h2 mb-6">Technical Architecture</h2>
+            <h2 className="text-h2 mb-6">{t('about.tech_arch')}</h2>
             
             <div className="tech-stats mb-8">
               <div className="tech-stat">
                 <div className="ts-val">ViT</div>
-                <div className="ts-lbl">Architecture</div>
+                <div className="ts-lbl">{t('about.tech_arch_val1')}</div>
               </div>
               <div className="tech-stat">
                 <div className="ts-val text-accent-primary">92%</div>
-                <div className="ts-lbl">Accuracy</div>
+                <div className="ts-lbl">{t('about.tech_arch_val2')}</div>
               </div>
               <div className="tech-stat">
                 <div className="ts-val">Grad-CAM</div>
-                <div className="ts-lbl">Explainability</div>
+                <div className="ts-lbl">{t('about.tech_arch_val3')}</div>
               </div>
             </div>
 
             <p className="text-body mb-6">
-              The platform is built on a custom Vision Transformer architecture fine-tuned specifically for ophthalmic imagery. Unlike traditional CNNs, transformers capture long-range dependencies across the entire retina, allowing the model to correlate distant microaneurysms and hemorrhages with a high degree of precision.
+              {t('about.tech_arch_desc')}
             </p>
 
-            <h3 className="text-h4 mb-4 mt-6">Data Privacy & Security</h3>
+            <h3 className="text-h4 mb-4 mt-6">{t('about.data_privacy')}</h3>
             <p className="text-body mb-8">
-              All retinal scans are processed securely and anonymously. Our platform adheres to strict data minimization principles, ensuring that images are never stored permanently unless explicitly authorized for research purposes. The Gemini Vision API integration ensures that state-of-the-art Explainable AI (XAI) analysis is generated dynamically without compromising patient confidentiality or violating HIPAA guidelines.
+              {t('about.data_privacy_desc')}
             </p>
 
             <div className="disclaimer mt-8">
               <Shield size={16} className="disclaimer-icon" />
-              <span>This platform is intended for educational and research purposes. It is not a substitute for professional medical diagnosis.</span>
+              <span>{t('about.disclaimer')}</span>
             </div>
           </div>
         </div>
