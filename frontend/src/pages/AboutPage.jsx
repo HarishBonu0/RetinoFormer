@@ -1,13 +1,12 @@
 import React from 'react';
 import { Eye, Shield, Brain, ArrowRight, Zap, Target, BarChart, Server } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
-import useScrollReveal, { useScrollRevealContainer } from '../hooks/useScrollReveal';
+import useScrollReveal from '../hooks/useScrollReveal';
 import { navigate } from '../router';
 
 export default function AboutPage() {
   const { t } = useLanguage();
   const reveal = useScrollReveal();
-  const revealContainer = useScrollRevealContainer();
 
   const pipelineSteps = [
     { icon: Eye, title: 'Fundus Image Capture', desc: 'High-resolution retinal image is captured and uploaded to the platform.' },
@@ -32,6 +31,30 @@ export default function AboutPage() {
             </p>
           </div>
         </div>
+
+        <div className="container container-wide" style={{ position: 'relative', zIndex: 1, marginTop: 'var(--space-12)' }}>
+          <div className="reveal" ref={reveal}>
+            <div style={{ 
+              background: '#ffffff', 
+              padding: 'var(--space-4)', 
+              borderRadius: 'var(--radius-xl)', 
+              boxShadow: 'var(--shadow-glow-md)', 
+              border: '1px solid var(--border-light)' 
+            }}>
+              <img 
+                src="/assets/methodology.png" 
+                alt="Inside RetinaFormer Methodology" 
+                style={{ 
+                  width: '100%', 
+                  height: 'auto', 
+                  borderRadius: 'var(--radius-md)',
+                  display: 'block',
+                  imageRendering: 'high-quality'
+                }} 
+              />
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Pipeline */}
@@ -42,9 +65,9 @@ export default function AboutPage() {
             <p className="text-body max-w-600 mx-auto">Our pipeline utilizes state-of-the-art Vision Transformers to achieve expert-level accuracy.</p>
           </div>
 
-          <div className="pipeline-grid" ref={revealContainer}>
+          <div className="pipeline-grid">
             {pipelineSteps.map((step, i) => (
-              <div key={i} className="card card-hover pipeline-card reveal">
+              <div key={i} className="card card-hover pipeline-card reveal" ref={reveal}>
                 <div className="pipeline-num">0{i + 1}</div>
                 <div className="pipeline-icon">
                   <step.icon size={24} />
@@ -79,10 +102,15 @@ export default function AboutPage() {
             </div>
 
             <p className="text-body mb-6">
-              The platform is built on a custom Vision Transformer architecture fine-tuned specifically for ophthalmic imagery. Unlike traditional CNNs, transformers capture long-range dependencies across the entire retina, allowing the model to correlate distant microaneurysms and hemorrhages.
+              The platform is built on a custom Vision Transformer architecture fine-tuned specifically for ophthalmic imagery. Unlike traditional CNNs, transformers capture long-range dependencies across the entire retina, allowing the model to correlate distant microaneurysms and hemorrhages with a high degree of precision.
             </p>
 
-            <div className="disclaimer">
+            <h3 className="text-h4 mb-4 mt-6">Data Privacy & Security</h3>
+            <p className="text-body mb-8">
+              All retinal scans are processed securely and anonymously. Our platform adheres to strict data minimization principles, ensuring that images are never stored permanently unless explicitly authorized for research purposes. The Gemini Vision API integration ensures that state-of-the-art Explainable AI (XAI) analysis is generated dynamically without compromising patient confidentiality or violating HIPAA guidelines.
+            </p>
+
+            <div className="disclaimer mt-8">
               <Shield size={16} className="disclaimer-icon" />
               <span>This platform is intended for educational and research purposes. It is not a substitute for professional medical diagnosis.</span>
             </div>

@@ -231,7 +231,7 @@ function getGradeLabel(grade) {
     'Severe Diabetic Retinopathy',
     'Proliferative Diabetic Retinopathy',
   ];
-  return labels[grade] || \`Grade \${grade}\`;
+  return labels[grade] || `Grade ${grade}`;
 }
 
 export default { analyzeImage, healthCheck };

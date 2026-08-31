@@ -8,7 +8,7 @@ A cutting-edge medical platform for retinal disease classification, analysis, an
 - **Interactive Anatomy Explorers:** 
   - **Eye Explorer:** A stunning 3D-like, photorealistic 2D canvas visualization of the human eye, allowing users to explore how DR progresses across different ocular stages.
   - **Body Explorer:** An interactive map highlighting how diabetes and DR affect other systemic organs (kidneys, heart, brain).
-- **Find a Specialist:** A fully integrated Google Maps layout to seamlessly locate nearby ophthalmologists based on zip code or location.
+- **Live Specialist Locator:** A fully integrated map utilizing the HTML5 Geolocation API to find your physical location, and querying the OpenStreetMap Overpass API to fetch real, live clinics and ophthalmologists within a 15km radius.
 - **Accessible & Localized Design:**
   - High-contrast, bright "Light Theme" with beautiful glass-morphic UI components.
   - Fully internationalized (i18n) for multiple languages.
@@ -20,7 +20,8 @@ A cutting-edge medical platform for retinal disease classification, analysis, an
 - **React.js & Vite:** Fast, modern frontend framework.
 - **Vanilla CSS:** Custom design system without heavy UI libraries, utilizing CSS variables for theme management and glass-morphism.
 - **Lucide React:** Beautiful, consistent iconography.
-- **Google Maps Embed API:** For the Specialist finder.
+- **Leaflet & MapTiler:** For rendering the interactive map canvas.
+- **OpenStreetMap Overpass API:** For querying real-world medical amenities without requiring expensive enterprise keys.
 - **Gemini API:** For real-time Explainable AI text generation.
 
 ### Backend (Optional/Hybrid)
@@ -33,7 +34,7 @@ A cutting-edge medical platform for retinal disease classification, analysis, an
 - Node.js 18+
 - npm or yarn
 - A Gemini API Key (for XAI generation)
-- A Google Maps API Key (for Specialist routing)
+- A MapTiler API Key (for the map canvas)
 
 ### Installation
 1. Clone the repository

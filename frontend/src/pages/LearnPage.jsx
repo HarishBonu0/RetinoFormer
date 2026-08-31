@@ -1,13 +1,12 @@
 import React from 'react';
 import { BookOpen, Activity, AlertCircle, Eye, ArrowRight } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
-import useScrollReveal, { useScrollRevealContainer } from '../hooks/useScrollReveal';
+import useScrollReveal from '../hooks/useScrollReveal';
 import { navigate } from '../router';
 
 export default function LearnPage() {
   const { t } = useLanguage();
   const reveal = useScrollReveal();
-  const revealContainer = useScrollRevealContainer();
 
   const stages = [
     { grade: 0, label: t('result.grade_0_label'), desc: 'No abnormalities found. Regular annual screening is recommended to monitor eye health.', color: 'var(--grade-0)', bg: 'var(--grade-0-bg)' },
@@ -39,9 +38,9 @@ export default function LearnPage() {
             <h2 className="text-h2 text-center mb-12">{t('learn.stages')}</h2>
           </div>
 
-          <div className="stages-list" ref={revealContainer}>
+          <div className="stages-list">
             {stages.map((stage) => (
-              <div key={stage.grade} className="card stage-card reveal">
+              <div key={stage.grade} className="card stage-card reveal" ref={reveal}>
                 <div className="stage-grade" style={{ color: stage.color, background: stage.bg, borderColor: stage.color }}>
                   {stage.grade}
                 </div>
@@ -58,8 +57,8 @@ export default function LearnPage() {
       {/* Risk Factors & Prevention */}
       <section className="page-section" style={{ background: 'var(--surface-elevated)' }}>
         <div className="container">
-          <div className="grid-2 reveal-container" ref={revealContainer}>
-            <div className="card card-elevated reveal p-8">
+          <div className="grid-2 reveal-container">
+            <div className="card card-elevated reveal p-8" ref={reveal}>
               <div className="icon-wrapper mb-6">
                 <AlertCircle size={24} className="text-warning" style={{ color: 'var(--color-warning)' }} />
               </div>
@@ -74,7 +73,7 @@ export default function LearnPage() {
               </ul>
             </div>
 
-            <div className="card card-elevated reveal p-8">
+            <div className="card card-elevated reveal p-8" ref={reveal}>
               <div className="icon-wrapper mb-6">
                 <Activity size={24} className="text-success" style={{ color: 'var(--color-success)' }} />
               </div>
@@ -87,6 +86,27 @@ export default function LearnPage() {
                 <li>Notice vision changes immediately</li>
               </ul>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Symptoms Section */}
+      <section className="page-section">
+        <div className="container container-narrow reveal" ref={reveal}>
+          <div className="card card-elevated p-8 mb-8" style={{ background: 'var(--glass-bg)', borderColor: 'var(--accent-primary-subtle)' }}>
+             <h2 className="text-h3 mb-4 text-accent-primary">Common Symptoms</h2>
+             <p className="text-body mb-6">In the early stages of Diabetic Retinopathy, you might not notice any symptoms. As the condition progresses, symptoms may include:</p>
+             <div className="grid-2" style={{ gap: 'var(--space-6)' }}>
+                <ul className="custom-list">
+                  <li>Spots or dark strings floating in your vision (floaters)</li>
+                  <li>Blurred or fluctuating vision</li>
+                </ul>
+                <ul className="custom-list">
+                  <li>Impaired color vision</li>
+                  <li>Dark or empty areas in your vision</li>
+                  <li>Gradual or sudden vision loss</li>
+                </ul>
+             </div>
           </div>
         </div>
       </section>

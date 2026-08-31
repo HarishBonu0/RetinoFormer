@@ -6,13 +6,12 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { Link, navigate } from '../router';
-import useScrollReveal, { useScrollRevealContainer } from '../hooks/useScrollReveal';
+import useScrollReveal from '../hooks/useScrollReveal';
 import './HomePage.css';
 
 export default function HomePage() {
   const { t } = useLanguage();
   const reveal = useScrollReveal();
-  const revealContainer = useScrollRevealContainer({ threshold: 0.1 });
 
   const steps = [
     { icon: FileImage, label: t('home.step_upload'), desc: t('home.step_upload_desc'), num: '01' },
@@ -39,22 +38,22 @@ export default function HomePage() {
         </div>
         
         <div className="container hero-content">
-          <div className="hero-text" ref={revealContainer}>
-            <div className="badge badge-neutral reveal reveal-delay-1" style={{ marginBottom: 'var(--space-6)' }}>
+          <div className="hero-text">
+            <div className="badge badge-neutral reveal reveal-delay-1" ref={reveal} style={{ marginBottom: 'var(--space-6)' }}>
               <Shield size={14} className="text-accent-primary" style={{ color: 'var(--accent-primary)' }} />
               <span>{t('result.screening_note')}</span>
             </div>
             
-            <h1 className="text-display hero-title reveal reveal-delay-2">
+            <h1 className="text-display hero-title reveal reveal-delay-2" ref={reveal}>
               <span className="text-gradient">RetinaFormer</span><br />
               {t('home.tagline').replace('RetinaFormer', '')}
             </h1>
             
-            <p className="text-body hero-subtitle reveal reveal-delay-3" style={{ fontSize: 'var(--text-lg)' }}>
+            <p className="text-body hero-subtitle reveal reveal-delay-3" ref={reveal} style={{ fontSize: 'var(--text-lg)' }}>
               {t('home.subtitle')}
             </p>
             
-            <div className="hero-actions reveal reveal-delay-4">
+            <div className="hero-actions reveal reveal-delay-4" ref={reveal}>
               <button className="btn btn-primary btn-lg" onClick={() => navigate('/analyze')}>
                 {t('home.cta_primary')}
                 <ArrowRight size={18} />
@@ -108,9 +107,9 @@ export default function HomePage() {
             <h2 className="text-h2" style={{ marginTop: 'var(--space-2)' }}>{t('home.how_it_works')}</h2>
           </div>
           
-          <div className="timeline" ref={revealContainer}>
+          <div className="timeline">
             {steps.map((step, i) => (
-              <div key={i} className="timeline-item reveal" style={{ transitionDelay: `${i * 150}ms` }}>
+              <div key={i} className="timeline-item reveal" ref={reveal} style={{ transitionDelay: `${i * 150}ms` }}>
                 <div className="timeline-node">
                   <step.icon size={20} />
                 </div>
@@ -133,11 +132,12 @@ export default function HomePage() {
             <h2 className="text-h2" style={{ marginTop: 'var(--space-2)' }}>{t('home.product_desc')}</h2>
           </div>
           
-          <div className="bento-grid" ref={revealContainer}>
+          <div className="bento-grid">
             {features.map((f, i) => (
               <div 
                 key={i} 
                 className={`bento-card card card-hover reveal bento-card-${i}`}
+                ref={reveal}
                 style={{ transitionDelay: `${i * 100}ms` }}
               >
                 <div className="bento-icon">
