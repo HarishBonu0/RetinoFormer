@@ -21,7 +21,7 @@ let DefaultIcon = L.icon({
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 
-const MAPTILER_API_KEY = 'tv0jZoa5VO7HUK81y8El';
+const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 const SEARCH_RADIUS_METERS = 15000; // 15km
 
 export default function SpecialistPage() {

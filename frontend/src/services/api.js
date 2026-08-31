@@ -1,5 +1,5 @@
 const API_BASE = '/api';
-const GEMINI_API_KEY = "AQ.Ab8RN6LaZ5fAcAM7Q1KpMDuMFcgSOS8OIjOJ1Odfmxv20wPPeQ";
+const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 
 /**
  * Convert a File object to a base64 string
