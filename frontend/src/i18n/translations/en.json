@@ -170,7 +170,18 @@
     "related_condition": "Related condition",
     "professional_eval": "Professional evaluation may be appropriate",
     "view_front": "Front",
-    "view_back": "Back"
+    "view_back": "Back",
+    "view_3d": "3D Anatomy",
+    "view_2d": "2D Diagram",
+    "view_side": "Side",
+    "view_upper": "Upper Body",
+    "view_lower": "Lower Body",
+    "mode_clinical": "Clinical Glass",
+    "mode_hologram": "Cyber Hologram",
+    "mode_xray": "X-Ray",
+    "auto_rotate": "Auto-Rotate",
+    "reset_camera": "Reset View",
+    "controls_hint": "Drag to orbit 360° • Scroll to zoom • Click any organ marker to inspect"
   },
   "learn": {
     "stages": "Stages of Diabetic Retinopathy"

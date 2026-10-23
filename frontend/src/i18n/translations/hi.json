@@ -176,7 +176,18 @@
     "related_condition": "संबंधित स्थिति",
     "professional_eval": "पेशेवर मूल्यांकन उचित हो सकता है",
     "view_front": "सामने",
-    "view_back": "पीछे"
+    "view_back": "पीछे",
+    "view_3d": "3D शरीर रचना",
+    "view_2d": "2D आरेख",
+    "view_side": "साइड",
+    "view_upper": "ऊपरी शरीर",
+    "view_lower": "निचला शरीर",
+    "mode_clinical": "क्लीनिकल ग्लास",
+    "mode_hologram": "होलोग्राम",
+    "mode_xray": "एक्स-रे",
+    "auto_rotate": "ऑटो-रोटेट",
+    "reset_camera": "रीसेट व्यू",
+    "controls_hint": "360° घुमाएं • ज़ूम करें • अंग पर क्लिक करें"
   },
   "learn": {
     "title": "डायबिटिक रेटिनोपैथी के बारे में जानें",
