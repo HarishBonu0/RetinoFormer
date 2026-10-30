@@ -37,7 +37,7 @@ export default function AnalyzePage() {
         setStep(s => Math.min(s + 1, 3));
       }, 800);
       
-      const result = await analyzeImage(image.file);
+      const result = await analyzeImage(image.file, (s) => setStep(s));
       
       clearInterval(stepInterval);
       setStep(4); // Complete
@@ -49,11 +49,11 @@ export default function AnalyzePage() {
       // Short delay for final animation before navigating
       setTimeout(() => {
         navigate('/result');
-      }, 1000);
+      }, 800);
       
     } catch (err) {
       console.error(err);
-      setError(t('errors.network'));
+      setError(err.message || t('errors.network'));
       setAnalyzing(false);
     }
   };
@@ -66,6 +66,20 @@ export default function AnalyzePage() {
         </button>
         <h1 className="text-h2 analyze-title">{t('analyze.title')}</h1>
         <p className="text-body analyze-subtitle">{t('analyze.subtitle')}</p>
+      </div>
+
+      {/* Google Vision AI Pipeline Indicator */}
+      <div className="card mb-4 p-4" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(10px)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-xl)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#3B82F6', boxShadow: '0 0 10px #3B82F6' }} />
+            <div>
+              <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)', display: 'block' }}>Google Vision AI Diagnostic Pipeline</span>
+              <span className="text-xs text-muted">Multi-spectral fundus biomarker quantification & explainable diagnostic AI</span>
+            </div>
+          </div>
+          <span className="badge" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3B82F6', border: '1px solid rgba(59, 130, 246, 0.25)', fontSize: '11px', fontWeight: 600 }}>Active Medical Vision</span>
+        </div>
       </div>
 
       <div className="analyze-card card card-elevated reveal reveal-delay-1" ref={reveal}>

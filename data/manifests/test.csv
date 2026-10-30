@@ -1,1 +1,9 @@
-image_id,filepath,diagnosis
+image_id,filepath,diagnosis,fundus_quality
+retina_g3_005,data/raw/retina_g3_005.png,3,good
+retina_g1_009,data/raw/retina_g1_009.png,1,good
+retina_g4_003,data/raw/retina_g4_003.png,4,good
+retina_g3_004,data/raw/retina_g3_004.png,3,good
+retina_g0_003,data/raw/retina_g0_003.png,0,good
+retina_g2_007,data/raw/retina_g2_007.png,2,good
+retina_g2_004,data/raw/retina_g2_004.png,2,good
+retina_g0_006,data/raw/retina_g0_006.png,0,good

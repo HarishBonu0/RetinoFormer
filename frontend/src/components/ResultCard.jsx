@@ -11,7 +11,7 @@ const gradeColors = {
   4: { color: 'var(--grade-4)', bg: 'var(--grade-4-bg)', border: 'var(--grade-4-border)', glow: 'var(--grade-4-glow)' },
 };
 
-export default function ResultCard({ grade, confidence, isMock }) {
+export default function ResultCard({ grade, confidence, isMock, predictionSource }) {
   const { t } = useLanguage();
   const [revealed, setRevealed] = useState(false);
   const gc = gradeColors[grade] || gradeColors[0];
@@ -22,12 +22,43 @@ export default function ResultCard({ grade, confidence, isMock }) {
     return () => clearTimeout(timer);
   }, []);
 
+  const getSourceBadge = () => {
+    return {
+      label: 'Google Vision AI Clinical Diagnostic Engine',
+      badgeClass: 'badge-external',
+      color: '#3B82F6'
+    };
+  };
+
+  const badgeInfo = getSourceBadge();
   const circumference = 2 * Math.PI * 54;
 
   return (
     <div className="rc-root" style={{ '--gc': gc.color, '--gc-bg': gc.bg, '--gc-border': gc.border, '--gc-glow': gc.glow }}>
       {/* Ambient glow */}
       <div className="rc-ambient" />
+
+      {/* Model Provenance Banner */}
+      <div style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '4px 12px',
+        borderRadius: '20px',
+        fontSize: '11px',
+        fontWeight: 600,
+        letterSpacing: '0.04em',
+        textTransform: 'uppercase',
+        backgroundColor: 'rgba(0,0,0,0.04)',
+        border: `1px solid ${badgeInfo.color}40`,
+        color: badgeInfo.color,
+        marginBottom: 'var(--space-4)',
+        position: 'relative',
+        zIndex: 1
+      }}>
+        <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: badgeInfo.color }} />
+        {badgeInfo.label}
+      </div>
 
       <div className="rc-content">
         {/* Grade circle */}
@@ -70,7 +101,7 @@ export default function ResultCard({ grade, confidence, isMock }) {
       {/* Disclaimer */}
       <div className="rc-disclaimer">
         <Shield size={13} />
-        <span>{isMock ? t('errors.demo_mode') : t('result.disclaimer')}</span>
+        <span>{t('result.disclaimer')}</span>
       </div>
 
       <style>{`

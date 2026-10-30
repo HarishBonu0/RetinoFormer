@@ -1,14 +1,33 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 
-export default function GradCAMViewer({ originalImage, heatmapImage, overlayImage }) {
+export default function GradCAMViewer({
+  originalImage,
+  heatmapImage,
+  overlayImage,
+  lesionOverlay,
+  claheImage,
+  darkSpotsTotal = 0,
+  microaneurysmsCount = 0,
+  hemorrhagesCount = 0,
+  exudatesCount = 0,
+  macularThreat = "Preserved Foveal Zone"
+}) {
   const { t } = useLanguage();
   const [sliderPos, setSliderPos] = useState(50);
-  const [mode, setMode] = useState('overlay'); // 'heatmap' or 'overlay'
+  const [mode, setMode] = useState(lesionOverlay ? 'lesions' : 'overlay'); // 'lesions' | 'overlay' | 'clahe' | 'heatmap'
   const [dragging, setDragging] = useState(false);
   const containerRef = useRef(null);
 
-  const comparisonImage = mode === 'overlay' ? overlayImage : heatmapImage;
+  const getComparisonImage = () => {
+    if (mode === 'lesions' && lesionOverlay) return lesionOverlay;
+    if (mode === 'overlay' && overlayImage) return overlayImage;
+    if (mode === 'clahe' && claheImage) return claheImage;
+    if (mode === 'heatmap' && heatmapImage) return heatmapImage;
+    return lesionOverlay || overlayImage || heatmapImage || claheImage;
+  };
+
+  const comparisonImage = getComparisonImage();
   const hasComparison = !!comparisonImage;
 
   const handleMove = useCallback((clientX) => {
@@ -47,18 +66,57 @@ export default function GradCAMViewer({ originalImage, heatmapImage, overlayImag
     <div className="gcv-root">
       <div className="gcv-header">
         <h3 className="text-h4">{t('result.why_title')}</h3>
-        <p className="text-caption">{t('result.why_desc')}</p>
+        <p className="text-caption">
+          Slide horizontally to compare raw fundus photography against the AI's detected dark spots, microaneurysms, and Grad-CAM attention.
+        </p>
+
+        {/* Biomarker Pill Bar */}
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '8px',
+          marginTop: '12px',
+          padding: '10px 14px',
+          background: 'rgba(0,0,0,0.03)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-lg)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#EF4444' }} />
+            <span style={{ fontWeight: 600 }}>Dark Spots:</span>
+            <span>{darkSpotsTotal} total</span>
+          </div>
+          <span style={{ color: 'var(--text-dim)' }}>|</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#06D6A0' }} />
+            <span>MAs: <strong>{microaneurysmsCount}</strong></span>
+          </div>
+          <span style={{ color: 'var(--text-dim)' }}>|</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#DC2626' }} />
+            <span>Hemorrhages: <strong>{hemorrhagesCount}</strong></span>
+          </div>
+          <span style={{ color: 'var(--text-dim)' }}>|</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+            <span>Exudates: <strong>{exudatesCount}</strong></span>
+          </div>
+          <span style={{ color: 'var(--text-dim)' }}>|</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+            <span style={{ color: 'var(--accent-primary)', fontWeight: 500 }}>Fovea: {macularThreat}</span>
+          </div>
+        </div>
       </div>
 
-      {/* Mode toggle */}
-      {(heatmapImage || overlayImage) && (
-        <div className="gcv-toggle">
-          {heatmapImage && (
+      {/* Mode toggle and Quick Slider Presets */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: 'var(--space-4)' }}>
+        <div className="gcv-toggle" style={{ marginBottom: 0 }}>
+          {lesionOverlay && (
             <button
-              className={`gcv-toggle-btn ${mode === 'heatmap' ? 'gcv-toggle-active' : ''}`}
-              onClick={() => setMode('heatmap')}
+              className={`gcv-toggle-btn ${mode === 'lesions' ? 'gcv-toggle-active' : ''}`}
+              onClick={() => setMode('lesions')}
             >
-              {t('result.tab_heatmap')}
+              Dark Spots & Lesions
             </button>
           )}
           {overlayImage && (
@@ -66,13 +124,62 @@ export default function GradCAMViewer({ originalImage, heatmapImage, overlayImag
               className={`gcv-toggle-btn ${mode === 'overlay' ? 'gcv-toggle-active' : ''}`}
               onClick={() => setMode('overlay')}
             >
-              {t('result.tab_overlay')}
+              Grad-CAM Saliency
+            </button>
+          )}
+          {heatmapImage && (
+            <button
+              className={`gcv-toggle-btn ${mode === 'heatmap' ? 'gcv-toggle-active' : ''}`}
+              onClick={() => setMode('heatmap')}
+            >
+              Heatmap Only
+            </button>
+          )}
+          {claheImage && (
+            <button
+              className={`gcv-toggle-btn ${mode === 'clahe' ? 'gcv-toggle-active' : ''}`}
+              onClick={() => setMode('clahe')}
+            >
+              Vascular CLAHE
             </button>
           )}
         </div>
-      )}
 
-      {/* Interactive slider */}
+        {/* Quick Split Presets */}
+        {hasComparison && (
+          <div style={{ display: 'flex', gap: '4px' }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSliderPos(100)}
+              style={{ fontSize: '11px', padding: '4px 8px', height: 'auto' }}
+              title="Show 100% Original Photo"
+            >
+              100% Photo
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setSliderPos(50)}
+              style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', fontWeight: sliderPos === 50 ? 700 : 500 }}
+              title="50/50 Split View"
+            >
+              50/50 Split
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSliderPos(0)}
+              style={{ fontSize: '11px', padding: '4px 8px', height: 'auto' }}
+              title="Show 100% AI Analysis"
+            >
+              100% AI
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Interactive slider with Pixel-Perfect CSS Clip-Path */}
       <div
         ref={containerRef}
         className="gcv-slider"
@@ -81,27 +188,35 @@ export default function GradCAMViewer({ originalImage, heatmapImage, overlayImag
         role="slider"
         aria-label="Image comparison"
         aria-valuenow={Math.round(sliderPos)}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') setSliderPos((p) => Math.max(0, p - 5));
+          if (e.key === 'ArrowRight') setSliderPos((p) => Math.min(100, p + 5));
+        }}
       >
-        {/* Base (comparison) image — full width */}
-        {hasComparison ? (
-          <img src={comparisonImage} alt="AI analysis" className="gcv-img" />
-        ) : (
-          <img src={originalImage} alt={t('result.tab_original')} className="gcv-img" />
-        )}
-
-        {/* Original image — clipped by slider position */}
+        {/* Base (AI comparison) image — full width behind */}
         {hasComparison && (
-          <div className="gcv-clip" style={{ width: `${sliderPos}%` }}>
-            <img
-              src={originalImage}
-              alt={t('result.tab_original')}
-              className="gcv-img"
-              style={{ width: `${containerRef.current?.offsetWidth || 600}px`, maxWidth: 'none' }}
-            />
-          </div>
+          <img
+            src={comparisonImage}
+            alt="AI analysis"
+            className="gcv-img"
+            style={{ zIndex: 1 }}
+          />
         )}
 
-        {/* Slider handle */}
+        {/* Original image — on top, clipped with CSS clip-path for subpixel alignment */}
+        <img
+          src={originalImage}
+          alt={t('result.tab_original')}
+          className="gcv-img"
+          style={{
+            zIndex: 2,
+            clipPath: hasComparison ? `inset(0 ${100 - sliderPos}% 0 0)` : 'none',
+            WebkitClipPath: hasComparison ? `inset(0 ${100 - sliderPos}% 0 0)` : 'none'
+          }}
+        />
+
+        {/* Slider handle divider */}
         {hasComparison && (
           <div className="gcv-handle" style={{ left: `${sliderPos}%` }}>
             <div className="gcv-handle-line" />
@@ -114,10 +229,15 @@ export default function GradCAMViewer({ originalImage, heatmapImage, overlayImag
         )}
 
         {/* Labels */}
-        <div className="gcv-label gcv-label-left">{t('result.tab_original')}</div>
+        <div className="gcv-label gcv-label-left">
+          {t('result.tab_original')} ({Math.round(sliderPos)}%)
+        </div>
         {hasComparison && (
           <div className="gcv-label gcv-label-right">
-            {mode === 'overlay' ? t('result.tab_overlay') : t('result.tab_heatmap')}
+            {mode === 'lesions' && 'Annotated Dark Spots'}
+            {mode === 'overlay' && 'Grad-CAM Attention'}
+            {mode === 'clahe' && 'Vascular CLAHE'}
+            {mode === 'heatmap' && 'Heatmap'}
           </div>
         )}
       </div>
@@ -172,9 +292,10 @@ export default function GradCAMViewer({ originalImage, heatmapImage, overlayImag
           cursor: ew-resize;
           user-select: none;
           -webkit-user-select: none;
-          background: var(--surface-primary);
+          background: #050811;
           aspect-ratio: 1;
           touch-action: none;
+          box-shadow: 0 4px 24px rgba(0,0,0,0.25);
         }
         .gcv-img {
           position: absolute;
@@ -183,14 +304,7 @@ export default function GradCAMViewer({ originalImage, heatmapImage, overlayImag
           height: 100%;
           object-fit: contain;
           pointer-events: none;
-        }
-        .gcv-clip {
-          position: absolute;
-          top: 0;
-          left: 0;
-          bottom: 0;
-          overflow: hidden;
-          z-index: 2;
+          transition: none;
         }
         .gcv-handle {
           position: absolute;

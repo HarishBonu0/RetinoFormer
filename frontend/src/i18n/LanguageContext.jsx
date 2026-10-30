@@ -46,14 +46,20 @@ export function LanguageProvider({ children }) {
     }
   }, []);
 
-  const t = useCallback((key) => {
-    const value = getNestedValue(translations[language], key);
-    if (value !== undefined) return value;
-    // Fallback to English
-    const fallback = getNestedValue(translations.en, key);
-    if (fallback !== undefined) return fallback;
-    // Return key as last resort
-    return key;
+  const t = useCallback((key, params) => {
+    let value = getNestedValue(translations[language], key);
+    if (value === undefined) {
+      value = getNestedValue(translations.en, key);
+    }
+    if (value === undefined) {
+      return key;
+    }
+    if (typeof value === 'string' && params && typeof params === 'object') {
+      return Object.entries(params).reduce((str, [paramKey, paramVal]) => {
+        return str.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), paramVal !== undefined && paramVal !== null ? paramVal : '');
+      }, value);
+    }
+    return value;
   }, [language]);
 
   const value = {

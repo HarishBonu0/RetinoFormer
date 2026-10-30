@@ -249,23 +249,23 @@ function RealisticHumanBody({ renderMode, onSelectOrgan }) {
     const y = e.point.y;
     const x = e.point.x;
 
-    if (y > 1.6) {
+    if (y > 1.75) {
       onSelectOrgan('eyes');
-    } else if (y > 0.6) {
-      if (Math.abs(x) > 0.5) {
+    } else if (y > 1.45) {
+      onSelectOrgan('brain');
+    } else if (y > 0.8) {
+      if (Math.abs(x) > 0.45) {
         onSelectOrgan('nerves');
       } else {
         onSelectOrgan('heart');
       }
-    } else if (y > -0.1) {
+    } else if (y > 0.1) {
       if (Math.abs(x) > 0.4) {
         onSelectOrgan('nerves');
       } else {
         onSelectOrgan('kidneys');
       }
-    } else if (y > -0.6) {
-      onSelectOrgan('kidneys');
-    } else if (y > -1.7) {
+    } else if (y > -1.5) {
       onSelectOrgan('blood_vessels');
     } else {
       onSelectOrgan('feet');

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import {
-  Eye, ArrowRight, Heart, MapPin, RefreshCw, AlertCircle, ChevronDown, Activity
+  Eye, ArrowRight, Heart, MapPin, RefreshCw, AlertCircle, ChevronDown, Activity,
+  AlertTriangle, CheckCircle2, ShieldAlert, Sparkles, Stethoscope, Compass
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAppState } from '../context/AppStateContext';
@@ -44,6 +45,19 @@ export default function ResultPage() {
   const overlaySrc = result.overlay_base64
     ? (result.overlay_base64.startsWith('data:') ? result.overlay_base64 : `data:image/png;base64,${result.overlay_base64}`)
     : null;
+  const lesionSrc = result.lesion_overlay_base64
+    ? (result.lesion_overlay_base64.startsWith('data:') ? result.lesion_overlay_base64 : `data:image/png;base64,${result.lesion_overlay_base64}`)
+    : null;
+  const claheSrc = result.clahe_base64
+    ? (result.clahe_base64.startsWith('data:') ? result.clahe_base64 : `data:image/png;base64,${result.clahe_base64}`)
+    : null;
+
+  const darkSpotsTotal = result.dark_spots_total ?? 0;
+  const microaneurysms = result.microaneurysms_count ?? 0;
+  const hemorrhages = result.hemorrhages_count ?? 0;
+  const exudates = result.exudates_count ?? 0;
+  const macularThreat = result.macular_threat || "Preserved Foveal Zone";
+  const quadrants = result.quadrant_distribution || { superior_temporal: 0, inferior_temporal: 0, superior_nasal: 0, inferior_nasal: 0 };
 
   return (
     <div className="result-page page-content">
@@ -61,34 +75,171 @@ export default function ResultPage() {
             grade={grade}
             confidence={result.confidence}
             isMock={result.is_mock}
+            predictionSource={result.prediction_source}
           />
         </div>
 
-        {/* ── Section 2: What This Means ─────────────────────── */}
-        <div className="result-section reveal reveal-delay-2" ref={reveal}>
+        {/* ── Section 2: Clinical Diagnostic Suite & Explanation ── */}
+        <div className="result-section reveal reveal-delay-1" ref={reveal}>
           <div className="card card-elevated p-6">
-            <h3 className="text-h4 mb-4" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <AlertCircle size={20} className="text-accent-primary" />
-              {t('result.meaning_title')}
+            <h3 className="text-h4 mb-2" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Activity size={20} className="text-accent-primary" />
+              {t('result.biomarkers_summary_title')}
             </h3>
-            <p className="text-body text-lg">
-              {t(`result.grade_${grade}_meaning`)}
+            <p className="text-caption text-muted mb-4">
+              Automated computer-vision quantification of microvascular signs based on International Clinical Diabetic Retinopathy (ICDR) criteria.
             </p>
+
+            {/* 4 Metric Badges */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', marginBottom: '20px' }}>
+              <div style={{ padding: '12px', background: 'rgba(239, 68, 68, 0.06)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                <span className="text-xs uppercase font-semibold" style={{ color: '#DC2626' }}>Dark Spots</span>
+                <div style={{ fontSize: '24px', fontWeight: 700, color: '#DC2626', margin: '4px 0' }}>{darkSpotsTotal}</div>
+                <span className="text-xs text-muted">{microaneurysms} MAs • {hemorrhages} Hems</span>
+              </div>
+
+              <div style={{ padding: '12px', background: 'rgba(245, 158, 11, 0.06)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(245, 158, 11, 0.2)' }}>
+                <span className="text-xs uppercase font-semibold" style={{ color: '#D97706' }}>Hard Exudates</span>
+                <div style={{ fontSize: '24px', fontWeight: 700, color: '#D97706', margin: '4px 0' }}>{exudates}</div>
+                <span className="text-xs text-muted">Lipid leakage deposits</span>
+              </div>
+
+              <div style={{ padding: '12px', background: 'rgba(59, 130, 246, 0.06)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
+                <span className="text-xs uppercase font-semibold" style={{ color: '#2563EB' }}>Fovea / Macula</span>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: '#2563EB', margin: '8px 0 4px' }}>{macularThreat}</div>
+                <span className="text-xs text-muted">Visual acuity center</span>
+              </div>
+
+              <div style={{ padding: '12px', background: 'rgba(16, 185, 129, 0.06)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+                <span className="text-xs uppercase font-semibold" style={{ color: '#059669' }}>Quadrant Spread</span>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: '#059669', margin: '4px 0' }}>
+                  ST:{quadrants.superior_temporal} • IT:{quadrants.inferior_temporal}
+                </div>
+                <span className="text-xs text-muted">SN:{quadrants.superior_nasal} • IN:{quadrants.inferior_nasal}</span>
+              </div>
+            </div>
+
+            {/* ── 3-Pillar Comprehensive Explanation Grid ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginBottom: '20px' }}>
+              
+              {/* Pillar 1: What is happening */}
+              <div style={{
+                padding: '16px',
+                background: 'rgba(59, 130, 246, 0.04)',
+                borderRadius: 'var(--radius-lg)',
+                border: '1px solid rgba(59, 130, 246, 0.18)',
+                display: 'flex',
+                flexDirection: 'column'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', color: '#2563EB', fontWeight: 700, fontSize: '13px' }}>
+                  <Eye size={18} />
+                  <span>{t('result.what_is_happening_title')}</span>
+                </div>
+                <p className="text-body" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0, flex: 1 }}>
+                  {t(`result.grade_${grade}_mechanism`)}
+                </p>
+                <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(59, 130, 246, 0.1)', fontSize: '11px', color: 'var(--text-muted)' }}>
+                  {darkSpotsTotal > 0 ? `Correlates with ${darkSpotsTotal} focal vascular lesions detected by Vision AI.` : 'No abnormal focal lesions detected.'}
+                </div>
+              </div>
+
+              {/* Pillar 2: Consequences */}
+              <div style={{
+                padding: '16px',
+                background: grade >= 2 ? 'rgba(239, 68, 68, 0.04)' : 'rgba(245, 158, 11, 0.04)',
+                borderRadius: 'var(--radius-lg)',
+                border: `1px solid ${grade >= 2 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)'}`,
+                display: 'flex',
+                flexDirection: 'column'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', color: grade >= 2 ? '#DC2626' : '#D97706', fontWeight: 700, fontSize: '13px' }}>
+                  <AlertTriangle size={18} />
+                  <span>{t('result.consequences_title')}</span>
+                </div>
+                <p className="text-body" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0, flex: 1 }}>
+                  {t(`result.grade_${grade}_consequence`)}
+                </p>
+                <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(0,0,0,0.06)', fontSize: '11px', color: 'var(--text-muted)' }}>
+                  {grade >= 3 ? 'Urgent attention required to avert irreversible visual field damage.' : 'Early intervention preserves long-term visual acuity.'}
+                </div>
+              </div>
+
+              {/* Pillar 3: Prevention & Action Regimen */}
+              <div style={{
+                padding: '16px',
+                background: 'rgba(16, 185, 129, 0.04)',
+                borderRadius: 'var(--radius-lg)',
+                border: '1px solid rgba(16, 185, 129, 0.2)',
+                display: 'flex',
+                flexDirection: 'column'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', color: '#059669', fontWeight: 700, fontSize: '13px' }}>
+                  <CheckCircle2 size={18} />
+                  <span>{t('result.prevention_title')}</span>
+                </div>
+                <p className="text-body" style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0, flex: 1 }}>
+                  {t(`result.grade_${grade}_prevention`)}
+                </p>
+                <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(16, 185, 129, 0.1)', fontSize: '11px', color: 'var(--text-muted)' }}>
+                  Clinical target: HbA1c &lt; 7.0% • Blood Pressure &lt; 130/80 mmHg.
+                </div>
+              </div>
+
+            </div>
+
+            {/* ── Systemic Multi-Organ Alert Card Connecting to 3D Body Explorer ── */}
+            <div style={{
+              padding: '14px 18px',
+              background: 'linear-gradient(135deg, rgba(6, 214, 160, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid rgba(6, 214, 160, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              flexWrap: 'wrap'
+            }}>
+              <div style={{ flex: '1 1 300px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-primary)', fontWeight: 700, fontSize: '13px', marginBottom: '4px' }}>
+                  <Heart size={16} />
+                  <span>{t('result.systemic_warning_title')}</span>
+                </div>
+                <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {t('result.systemic_warning_desc')}
+                </p>
+              </div>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => navigate('/body-explorer')}
+                style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <span>{t('result.systemic_warning_btn')}</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
+
           </div>
         </div>
 
-        {/* ── Section 3: Grad-CAM Explanation ────────────────── */}
+        {/* ── Section 3: Visual Lesions & Grad-CAM Inspection ─── */}
         {originalSrc && (
           <div className="result-section reveal" ref={reveal}>
             <GradCAMViewer
               originalImage={originalSrc}
               heatmapImage={heatmapSrc}
               overlayImage={overlaySrc}
+              lesionOverlay={lesionSrc}
+              claheImage={claheSrc}
+              darkSpotsTotal={darkSpotsTotal}
+              microaneurysmsCount={microaneurysms}
+              hemorrhagesCount={hemorrhages}
+              exudatesCount={exudates}
+              macularThreat={macularThreat}
             />
           </div>
         )}
 
-        {/* ── Section 5: Disease Progression Strip ────────────── */}
+        {/* ── Section 4: Disease Progression Strip ────────────── */}
         <div className="result-section reveal" ref={reveal}>
           <div className="progression-strip">
             <h3 className="text-h4 mb-4 text-center">{t('learn.stages')}</h3>
@@ -104,7 +255,7 @@ export default function ResultPage() {
           </div>
         </div>
 
-        {/* ── Sections 4 & 6: Explorers ─────────────────────── */}
+        {/* ── Section 5: 3D Explorers Navigation ────────────── */}
         <div className="result-section reveal" ref={reveal}>
           <div className="explorer-grid">
             <div className="card card-interactive card-hover explorer-card" onClick={() => navigate('/eye-explorer')}>
@@ -123,7 +274,7 @@ export default function ResultPage() {
           </div>
         </div>
 
-        {/* ── Section 7: Action Plan ────────────────────────── */}
+        {/* ── Section 6: Action Plan ────────────────────────── */}
         <div className="result-section reveal" ref={reveal}>
           <div className="card card-elevated action-card">
             <h3 className="text-h3 mb-4">{t('result.next_title')}</h3>
@@ -135,7 +286,11 @@ export default function ResultPage() {
                 <MapPin size={20} />
                 {t('result.find_specialist')}
               </button>
-              <button className="btn btn-secondary btn-lg" onClick={() => navigate('/learn')}>
+              <button className="btn btn-secondary btn-lg" onClick={() => window.print()}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                Print Clinical Summary
+              </button>
+              <button className="btn btn-ghost btn-lg" onClick={() => navigate('/learn')}>
                 <BookOpenIcon /> {t('result.learn_more')}
               </button>
             </div>

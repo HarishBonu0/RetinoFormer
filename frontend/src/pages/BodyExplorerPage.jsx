@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   RotateCcw,
   Shield,
@@ -15,29 +15,79 @@ import {
   Compass,
   Play,
   Pause,
-  Maximize2
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Stethoscope,
+  Activity
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useAppState } from '../context/AppStateContext';
 import { navigate } from '../router';
 import BodyModel3D from '../components/BodyModel3D';
 import './Explorer.css';
 
 const ORGANS = [
-  { key: 'eyes', icon: Eye, position: [0.0, 1.35, 0.26], x: 0.5, y: 0.16, color: '#06D6A0' },
-  { key: 'brain', icon: Brain, position: [0.0, 1.95, 0.30], x: 0.5, y: 0.07, color: '#818CF8' },
-  { key: 'heart', icon: Heart, position: [-0.18, 0.92, 0.30], x: 0.45, y: 0.28, color: '#F43F5E' },
-  { key: 'kidneys', icon: CircleDot, position: [0.30, -0.32, 0.26], x: 0.58, y: 0.46, color: '#FBBF24' },
-  { key: 'nerves', icon: Zap, position: [0.68, 0.02, 0.20], x: 0.72, y: 0.50, color: '#00B4D8' },
-  { key: 'blood_vessels', icon: CircleDot, position: [-0.28, -0.72, 0.24], x: 0.44, y: 0.60, color: '#D946EF' },
-  { key: 'feet', icon: Footprints, position: [0.32, -2.18, 0.40], x: 0.56, y: 0.93, color: '#34D399' },
+  { key: 'eyes', icon: Eye, position: [0.0, 1.90, 0.25], x: 0.5, y: 0.09, color: '#06D6A0', step: 1 },
+  { key: 'kidneys', icon: CircleDot, position: [0.18, 0.40, 0.15], x: 0.56, y: 0.40, color: '#FBBF24', step: 2 },
+  { key: 'nerves', icon: Zap, position: [0.55, 0.50, 0.15], x: 0.70, y: 0.42, color: '#00B4D8', step: 3 },
+  { key: 'heart', icon: Heart, position: [-0.12, 1.08, 0.25], x: 0.44, y: 0.25, color: '#F43F5E', step: 4 },
+  { key: 'brain', icon: Brain, position: [0.0, 2.10, 0.08], x: 0.5, y: 0.05, color: '#818CF8', step: 5 },
+  { key: 'blood_vessels', icon: CircleDot, position: [-0.14, -0.45, 0.18], x: 0.45, y: 0.58, color: '#D946EF', step: 6 },
+  { key: 'feet', icon: Footprints, position: [0.22, -2.15, 0.22], x: 0.56, y: 0.93, color: '#34D399', step: 7 },
 ];
 
 export default function BodyExplorerPage() {
   const { t } = useLanguage();
+  const { state } = useAppState();
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
 
-  const [selectedOrgan, setSelectedOrgan] = useState('heart');
+  const diagnosedGrade = state.result?.predicted_class ?? 2;
+  const hasPatientData = !!state.result;
+  const exudatesCount = state.result?.exudates_count ?? 0;
+  const hemorrhagesCount = state.result?.hemorrhages_count ?? 0;
+  const darkSpotsTotal = state.result?.dark_spots_total ?? 0;
+
+  // Dynamically compute the next vulnerable organ based on patient's retinal biomarkers
+  const nextOrgan = useMemo(() => {
+    if (exudatesCount > 0 || diagnosedGrade === 2) {
+      return {
+        key: 'kidneys',
+        name: t('body_explorer.kidneys'),
+        trigger: `${exudatesCount} Hard Exudates (Lipid Permeability)`,
+        riskLevel: 'Critical Risk',
+        riskColor: '#F59E0B'
+      };
+    } else if (hemorrhagesCount >= 2 || darkSpotsTotal >= 4) {
+      return {
+        key: 'nerves',
+        name: t('body_explorer.nerves'),
+        trigger: `${darkSpotsTotal} Microaneurysms / Focal Hemorrhages`,
+        riskLevel: 'High Risk',
+        riskColor: '#00B4D8'
+      };
+    } else if (diagnosedGrade >= 3) {
+      return {
+        key: 'heart',
+        name: t('body_explorer.heart'),
+        trigger: `Severe Capillary Non-Perfusion (Grade ${diagnosedGrade})`,
+        riskLevel: 'Severe Risk',
+        riskColor: '#EF4444'
+      };
+    } else {
+      return {
+        key: 'kidneys',
+        name: t('body_explorer.kidneys'),
+        trigger: 'Early Microvascular Permeability',
+        riskLevel: 'Moderate Monitoring',
+        riskColor: '#10B981'
+      };
+    }
+  }, [exudatesCount, hemorrhagesCount, darkSpotsTotal, diagnosedGrade, t]);
+
+  // Default selection: If patient has scan data, immediately open the next vulnerable organ!
+  const [selectedOrgan, setSelectedOrgan] = useState(() => (hasPatientData && nextOrgan.key ? nextOrgan.key : 'kidneys'));
   const [dimension, setDimension] = useState('3d'); // '3d' | '2d'
   const [renderMode, setRenderMode] = useState('clinical'); // 'clinical' | 'hologram' | 'xray'
   const [viewPreset, setViewPreset] = useState('front'); // 'front' | 'side' | 'back' | 'upper' | 'lower'
@@ -126,13 +176,14 @@ export default function BodyExplorerPage() {
       const ox = (organ.x - 0.5) * w / scale;
       const oy = organ.y * bodyH;
       const isSelected = selectedOrgan === organ.key;
+      const isNext = nextOrgan.key === organ.key;
       const radius = isSelected ? 12 * scale : 8 * scale;
 
-      // Pulse ring for selected
-      if (isSelected) {
+      // Pulse ring for selected or next
+      if (isSelected || isNext) {
         ctx.beginPath();
         ctx.arc(ox, oy, radius + 10 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = organ.color + '30';
+        ctx.fillStyle = organ.color + (isSelected ? '40' : '20');
         ctx.fill();
         
         ctx.beginPath();
@@ -158,7 +209,7 @@ export default function BodyExplorerPage() {
     });
 
     ctx.restore();
-  }, [selectedOrgan]);
+  }, [selectedOrgan, nextOrgan]);
 
   useEffect(() => {
     if (dimension !== '2d') return;
@@ -210,7 +261,7 @@ export default function BodyExplorerPage() {
     setAutoRotate(false);
   };
 
-  const selected = ORGANS.find(o => o.key === selectedOrgan);
+  const selected = ORGANS.find(o => o.key === selectedOrgan) || ORGANS[0];
 
   const bgThemeClass =
     dimension === '2d'
@@ -365,129 +416,222 @@ export default function BodyExplorerPage() {
           right: 'auto',
           borderRight: '1px solid var(--glass-border)',
           borderLeft: 'none',
+          width: '420px',
+          maxWidth: '90vw',
+          overflowY: 'auto'
         }}
       >
         <button
           className="btn btn-ghost btn-sm mb-4"
-          onClick={() => navigate('/result')}
+          onClick={() => navigate(hasPatientData ? '/result' : '/')}
           style={{ width: 'fit-content' }}
         >
-          <ArrowLeft size={16} /> {t('common.back')}
+          <ArrowLeft size={16} /> {hasPatientData ? 'Back to Report' : t('common.back')}
         </button>
 
-        <h1 className="text-h2 mb-2">{t('body_explorer.title')}</h1>
-        <p className="text-caption mb-6">{t('body_explorer.subtitle')}</p>
+        <h1 className="text-h2 mb-1">{t('body_explorer.title')}</h1>
+        <p className="text-caption mb-3">{t('body_explorer.subtitle')}</p>
 
-        {/* Note */}
-        <div className="alert alert-info mb-6">
-          <Eye size={16} className="alert-icon" />
-          <span style={{ fontSize: 'var(--text-xs)' }}>{t('body_explorer.result_note')}</span>
+        {/* ── 1. Next Critical Vulnerable Organ Warning Banner ── */}
+        {hasPatientData && (
+          <div style={{
+            padding: '14px',
+            marginBottom: '16px',
+            background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(245, 158, 11, 0.08) 100%)',
+            border: `1.5px solid ${nextOrgan.riskColor}60`,
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: `0 4px 16px ${nextOrgan.riskColor}20`
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+              <span style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: nextOrgan.riskColor,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}>
+                <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: nextOrgan.riskColor, boxShadow: `0 0 8px ${nextOrgan.riskColor}` }} />
+                {t('body_explorer.next_organ_badge')}
+              </span>
+              <span className="badge" style={{ backgroundColor: `${nextOrgan.riskColor}20`, color: nextOrgan.riskColor, fontSize: '10px', fontWeight: 700 }}>
+                {nextOrgan.riskLevel}
+              </span>
+            </div>
+            
+            <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '4px 0 2px', color: 'var(--text-primary)' }}>
+              {nextOrgan.name}
+            </h3>
+            <p className="text-xs text-muted" style={{ margin: '0 0 8px', lineHeight: 1.4 }}>
+              <strong>Triggered by scan:</strong> {nextOrgan.trigger}
+            </p>
+
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => setSelectedOrgan(nextOrgan.key)}
+              style={{ width: '100%', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+            >
+              <span>Inspect {nextOrgan.name} on 3D Model</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+        )}
+
+        {/* ── 2. Systemic Diabetic Damage Progression Cascade Stepper ── */}
+        <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(0,0,0,0.02)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+            <Activity size={14} className="text-accent-primary" />
+            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {t('body_explorer.cascade_title')}
+            </span>
+          </div>
+          <p className="text-xs text-muted mb-3" style={{ lineHeight: 1.3 }}>
+            {t('body_explorer.cascade_desc')}
+          </p>
+
+          {/* Stepper Buttons */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {ORGANS.map((organ, idx) => {
+              const isSelected = selectedOrgan === organ.key;
+              const isNext = nextOrgan.key === organ.key;
+              return (
+                <button
+                  key={organ.key}
+                  onClick={() => setSelectedOrgan(organ.key)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '20px',
+                    border: isSelected ? `2px solid ${organ.color}` : isNext ? `1.5px dashed ${organ.color}` : '1px solid var(--border-light)',
+                    background: isSelected ? `${organ.color}20` : 'var(--surface-bg)',
+                    color: isSelected ? organ.color : 'var(--text-secondary)',
+                    fontSize: '11px',
+                    fontWeight: isSelected || isNext ? 700 : 500,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: organ.color, color: 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: 700 }}>
+                    {idx + 1}
+                  </span>
+                  <span>{t(`body_explorer.${organ.key}`)}</span>
+                  {isNext && <span style={{ fontSize: '9px', color: '#EF4444' }}>• Next</span>}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Selected Organ Info */}
+        {/* ── 3. Selected Organ In-Depth Clinical Dossier ── */}
         <div
           className="explorer-info card mb-6"
           style={{
-            borderColor: selected?.color || 'var(--border-light)',
-            boxShadow: selected ? `0 8px 24px ${selected.color}20` : 'none',
+            borderColor: selected.color || 'var(--border-light)',
+            boxShadow: `0 8px 24px ${selected.color}20`,
+            padding: '16px'
           }}
         >
-          {selected ? (
-            <div className="animate-fade-in">
+          <div className="animate-fade-in">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 'var(--space-3)',
+                marginBottom: 'var(--space-3)',
+              }}
+            >
               <div
                 style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: selected.color + '25',
+                  color: selected.color,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 'var(--space-3)',
-                  marginBottom: 'var(--space-4)',
+                  justifyContent: 'center',
+                  boxShadow: `0 0 12px ${selected.color}40`,
                 }}
               >
-                <div
+                <selected.icon size={22} />
+              </div>
+              <div>
+                <h3 className="text-h4" style={{ margin: 0 }}>
+                  {t(`body_explorer.${selectedOrgan}`)}
+                </h3>
+                <span
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: selected.color + '25',
+                    fontSize: '11px',
                     color: selected.color,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: `0 0 12px ${selected.color}40`,
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
                   }}
                 >
-                  <selected.icon size={22} />
-                </div>
-                <div>
-                  <h3 className="text-h4" style={{ margin: 0 }}>
-                    {t(`body_explorer.${selectedOrgan}`)}
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      color: selected.color,
-                      fontWeight: 600,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    3D Anatomical Focus
-                  </span>
-                </div>
-              </div>
-              <p className="text-body mb-4">{t(`body_explorer.${selectedOrgan}_desc`)}</p>
-              <div
-                className="badge badge-neutral w-100"
-                style={{
-                  justifyContent: 'flex-start',
-                  padding: 'var(--space-2) var(--space-3)',
-                  borderLeft: `3px solid ${selected.color}`,
-                }}
-              >
-                <span className="text-muted mr-2">{t('body_explorer.related_condition')}:</span>
-                <strong style={{ color: 'var(--text-primary)' }}>
                   {t(`body_explorer.${selectedOrgan}_condition`)}
-                </strong>
+                </span>
               </div>
             </div>
-          ) : (
-            <p className="text-body">{t('body_explorer.subtitle')}</p>
-          )}
-        </div>
 
-        {/* Organ List */}
-        <div className="anatomy-list mb-6">
-          {ORGANS.map((organ) => {
-            const isCurrent = selectedOrgan === organ.key;
-            return (
-              <button
-                key={organ.key}
-                className="anatomy-item"
-                onClick={() => setSelectedOrgan(organ.key)}
-                style={
-                  isCurrent
-                    ? {
-                        color: organ.color,
-                        background: organ.color + '15',
-                        borderLeft: `3px solid ${organ.color}`,
-                        fontWeight: 600,
-                        paddingLeft: 'var(--space-4)',
-                      }
-                    : {}
-                }
-              >
-                <organ.icon
-                  size={16}
-                  style={{
-                    marginRight: '8px',
-                    display: 'inline-block',
-                    verticalAlign: 'middle',
-                    color: isCurrent ? organ.color : 'inherit',
-                  }}
-                />
-                {t(`body_explorer.${organ.key}`)}
-              </button>
-            );
-          })}
+            <p className="text-body text-xs mb-3" style={{ lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+              {t(`body_explorer.${selectedOrgan}_desc`)}
+            </p>
+
+            {/* Why This Organ Damages Next / Retinal Biomarker Correlation */}
+            <div style={{
+              padding: '12px',
+              background: 'rgba(0,0,0,0.025)',
+              borderRadius: 'var(--radius-md)',
+              borderLeft: `3px solid ${selected.color}`,
+              marginBottom: '12px'
+            }}>
+              <span className="text-xs uppercase font-bold" style={{ color: selected.color, display: 'block', marginBottom: '4px' }}>
+                {t('body_explorer.biomarker_correlation_label')}
+              </span>
+              <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                {t(`body_explorer.${selectedOrgan}_next_reason`)}
+              </p>
+            </div>
+
+            {/* Early Warning Symptoms to Watch For */}
+            <div style={{
+              padding: '12px',
+              background: 'rgba(239, 68, 68, 0.03)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid rgba(239, 68, 68, 0.15)',
+              marginBottom: '12px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#DC2626', fontWeight: 700, fontSize: '11px', marginBottom: '4px', textTransform: 'uppercase' }}>
+                <AlertTriangle size={13} />
+                <span>{t('body_explorer.early_symptoms')}</span>
+              </div>
+              <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                {t(`body_explorer.${selectedOrgan}_symptoms`)}
+              </p>
+            </div>
+
+            {/* Recommended Clinical Diagnostic Tests & Targets */}
+            <div style={{
+              padding: '12px',
+              background: 'rgba(16, 185, 129, 0.03)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid rgba(16, 185, 129, 0.2)',
+              marginBottom: '4px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#059669', fontWeight: 700, fontSize: '11px', marginBottom: '4px', textTransform: 'uppercase' }}>
+                <CheckCircle2 size={13} />
+                <span>{t('body_explorer.target_tests')}</span>
+              </div>
+              <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                {t(`body_explorer.${selectedOrgan}_tests`)}
+              </p>
+            </div>
+
+          </div>
         </div>
 
         <div className="disclaimer mt-auto">
