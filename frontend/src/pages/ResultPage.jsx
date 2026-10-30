@@ -1,11 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Eye, ArrowRight, Heart, MapPin, RefreshCw, AlertCircle, ChevronDown, Activity,
-  AlertTriangle, CheckCircle2, ShieldAlert, Sparkles, Stethoscope, Compass
+  AlertTriangle, CheckCircle2, ShieldAlert, Sparkles, Stethoscope, Compass,
+  BookmarkCheck, History, Save, Loader2, Check
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAppState } from '../context/AppStateContext';
-import { navigate } from '../router';
+import { useAuth } from '../context/AuthContext';
+import { saveRetinalScan, uploadRetinalImage } from '../services/supabase';
+import { navigate, Link } from '../router';
 import ResultCard from '../components/ResultCard';
 import GradCAMViewer from '../components/GradCAMViewer';
 import ErrorState from '../components/ErrorState';
@@ -37,7 +40,58 @@ export default function ResultPage() {
     );
   }
 
-  const grade = result.predicted_class;
+  const { user, isLoggedIn, openLogin } = useAuth();
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [eyeSide, setEyeSide] = useState('OD');
+
+  const grade = result?.predicted_class ?? 0;
+  const gradeLabel = result?.grade_label || t(`result.grade_${grade}_title`);
+
+  const handleSaveToRecords = async () => {
+    if (!isLoggedIn) {
+      openLogin();
+      return;
+    }
+    setIsSaving(true);
+    setSaveError('');
+    try {
+      let origUrl = originalSrc;
+      let heatUrl = heatmapSrc;
+      let lesionUrl = lesionSrc;
+
+      if (uploadedImage?.file && user?.id) {
+        origUrl = (await uploadRetinalImage(user.id, uploadedImage.file, 'fundus')) || originalSrc;
+      }
+
+      await saveRetinalScan({
+        userId: user.id,
+        eyeSide: eyeSide,
+        predictedGrade: grade,
+        gradeLabel: gradeLabel,
+        confidence: result.confidence || 0.9,
+        darkSpotsTotal: darkSpotsTotal,
+        microaneurysmsCount: microaneurysms,
+        hemorrhagesCount: hemorrhages,
+        exudatesCount: exudates,
+        macularThreat: macularThreat,
+        nextOrganAtRisk: nextOrgan.name,
+        originalImageUrl: origUrl,
+        heatmapImageUrl: heatUrl,
+        lesionOverlayUrl: lesionUrl,
+        clinicalExplanation: result.message || t(`result.grade_${grade}_mechanism`),
+      });
+
+      setSaveSuccess(true);
+    } catch (err) {
+      console.error('Error saving scan to records:', err);
+      setSaveError(err.message || 'Failed to save scan record.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const originalSrc = uploadedImage?.dataUrl;
   const heatmapSrc = result.heatmap_base64 
     ? (result.heatmap_base64.startsWith('data:') ? result.heatmap_base64 : `data:image/png;base64,${result.heatmap_base64}`)
@@ -281,6 +335,119 @@ export default function ResultPage() {
             <p className="text-body text-lg mb-8">
               {t(`result.grade_${grade}_next`)}
             </p>
+            {/* Supabase Patient Record Archiving */}
+            <div
+              style={{
+                marginBottom: '24px',
+                padding: '16px 20px',
+                borderRadius: '16px',
+                background: saveSuccess ? 'rgba(16, 185, 129, 0.12)' : 'rgba(6, 214, 160, 0.08)',
+                border: `1.5px solid ${saveSuccess ? 'rgba(16, 185, 129, 0.4)' : 'rgba(6, 214, 160, 0.3)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '14px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '10px',
+                    background: saveSuccess ? '#10B981' : 'var(--accent-primary)',
+                    color: '#0F172A',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {saveSuccess ? <Check size={20} strokeWidth={2.5} /> : <BookmarkCheck size={20} />}
+                </div>
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {saveSuccess ? 'Scan Archived to Patient Record' : 'Save to Patient Medical Records'}
+                  </h4>
+                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    {saveSuccess
+                      ? 'Securely recorded in your Supabase encrypted database with all biomarkers.'
+                      : 'Archive this fundus scan to monitor longitudinal microvascular changes over time.'}
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {!saveSuccess && (
+                  <div style={{ display: 'flex', background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '2px' }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${eyeSide === 'OD' ? 'btn-primary' : 'btn-ghost'}`}
+                      style={{ fontSize: '11px', padding: '3px 8px', height: 'auto' }}
+                      onClick={() => setEyeSide('OD')}
+                      title="Right Eye"
+                    >
+                      OD (Right)
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${eyeSide === 'OS' ? 'btn-primary' : 'btn-ghost'}`}
+                      style={{ fontSize: '11px', padding: '3px 8px', height: 'auto' }}
+                      onClick={() => setEyeSide('OS')}
+                      title="Left Eye"
+                    >
+                      OS (Left)
+                    </button>
+                  </div>
+                )}
+
+                {saveSuccess ? (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => navigate('/history')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <History size={14} />
+                    <span>View in My Scans</span>
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={handleSaveToRecords}
+                    disabled={isSaving}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    {isSaving ? (
+                      <Loader2 className="spinner" size={14} />
+                    ) : (
+                      <Save size={14} />
+                    )}
+                    <span>{isLoggedIn ? 'Save to Records' : 'Sign In to Save'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {saveError && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  color: '#F87171',
+                  fontSize: '12px',
+                  marginBottom: '16px',
+                }}
+              >
+                <AlertCircle size={14} />
+                <span>{saveError}</span>
+              </div>
+            )}
+
             <div className="action-buttons">
               <button className="btn btn-primary btn-lg" onClick={() => navigate('/specialist')}>
                 <MapPin size={20} />

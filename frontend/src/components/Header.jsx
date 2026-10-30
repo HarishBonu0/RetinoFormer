@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, Menu, X, HelpCircle } from 'lucide-react';
+import { Eye, Menu, X, HelpCircle, User, LogIn, LogOut, History } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAppState } from '../context/AppStateContext';
+import { useAuth } from '../context/AuthContext';
 import { Link, useRoute } from '../router';
 import LanguageSelector from './LanguageSelector';
 import './Header.css';
@@ -9,8 +10,10 @@ import './Header.css';
 export default function Header() {
   const { t } = useLanguage();
   const { setShowHelp, setShowMobileNav, state } = useAppState();
+  const { user, profile, isLoggedIn, openLogin, logout } = useAuth();
   const currentRoute = useRoute();
   const [scrolled, setScrolled] = useState(false);
+  const [showUserDropdown, setShowUserDropdown] = useState(false);
 
   useEffect(() => {
     function handleScroll() { setScrolled(window.scrollY > 16); }
@@ -18,9 +21,18 @@ export default function Header() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Close dropdown on click outside
+  useEffect(() => {
+    if (!showUserDropdown) return;
+    const close = () => setShowUserDropdown(false);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [showUserDropdown]);
+
   const navLinks = [
     { path: '#/', label: t('nav.home') },
     { path: '#/analyze', label: t('nav.analyze') },
+    { path: '#/history', label: t('nav.history') || 'Scan Records' },
     { path: '#/learn', label: t('nav.learn') },
     { path: '#/about', label: t('nav.about') },
   ];
@@ -49,6 +61,110 @@ export default function Header() {
         </nav>
 
         <div className="header-actions">
+          {/* User Profile / Sign In Pill */}
+          {isLoggedIn ? (
+            <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+              <button
+                className="btn btn-sm"
+                onClick={() => setShowUserDropdown(!showUserDropdown)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: 'rgba(6, 214, 160, 0.12)',
+                  border: '1px solid rgba(6, 214, 160, 0.35)',
+                  color: 'var(--accent-primary)',
+                  padding: '4px 10px',
+                  borderRadius: '20px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <div
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: '50%',
+                    background: 'var(--accent-primary)',
+                    color: '#0F172A',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    fontSize: '10px',
+                  }}
+                >
+                  {(profile?.full_name || user.email)?.[0]?.toUpperCase() || 'U'}
+                </div>
+                <span style={{ maxWidth: '90px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {profile?.full_name || user.email?.split('@')[0]}
+                </span>
+              </button>
+
+              {showUserDropdown && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    background: 'var(--glass-bg-heavy, #0F172A)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    border: '1px solid var(--glass-border, rgba(255,255,255,0.12))',
+                    borderRadius: '14px',
+                    padding: '8px',
+                    minWidth: '200px',
+                    boxShadow: '0 16px 36px rgba(0,0,0,0.45)',
+                    zIndex: 1000,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize: '11px', color: 'var(--text-muted)' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden' }}>{user.email}</div>
+                    <div style={{ color: 'var(--accent-primary)', fontWeight: 600, textTransform: 'capitalize', marginTop: '2px' }}>
+                      Role: {profile?.role || 'Patient'}
+                    </div>
+                  </div>
+                  <Link
+                    to="/history"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setShowUserDropdown(false)}
+                    style={{ justifyContent: 'flex-start', fontSize: '12px', gap: '8px', padding: '6px 10px' }}
+                  >
+                    <History size={14} /> My Medical Scans
+                  </Link>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => { setShowUserDropdown(false); logout(); }}
+                    style={{ justifyContent: 'flex-start', fontSize: '12px', gap: '8px', padding: '6px 10px', color: '#EF4444' }}
+                  >
+                    <LogOut size={14} /> Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={openLogin}
+              style={{
+                fontSize: '12px',
+                padding: '5px 12px',
+                height: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontWeight: 600,
+              }}
+            >
+              <LogIn size={13} />
+              <span>Sign In</span>
+            </button>
+          )}
+
           <LanguageSelector />
           <button className="btn btn-ghost btn-icon header-help-btn" onClick={() => setShowHelp(true)} aria-label={t('nav.help')}>
             <HelpCircle size={18} />
