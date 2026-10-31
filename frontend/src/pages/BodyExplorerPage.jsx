@@ -49,45 +49,94 @@ export default function BodyExplorerPage() {
   const hemorrhagesCount = state.result?.hemorrhages_count ?? 0;
   const darkSpotsTotal = state.result?.dark_spots_total ?? 0;
 
-  // Dynamically compute the next vulnerable organ based on patient's retinal biomarkers
+  // Dynamically compute the next vulnerable organ based on patient's retinal biomarkers (Never hardcoded to only kidneys!)
   const nextOrgan = useMemo(() => {
-    if (exudatesCount > 0 || diagnosedGrade === 2) {
+    // 1. If Google Vision AI / API provided an explicit next_organ_at_risk, prioritize it
+    if (state.result?.next_organ_at_risk?.organ_key) {
+      const gv = state.result.next_organ_at_risk;
+      const point = ORGANS.find(p => p.key === gv.organ_key) || ORGANS[1];
       return {
-        key: 'kidneys',
-        name: t('body_explorer.kidneys'),
-        trigger: `${exudatesCount} Hard Exudates (Lipid Permeability)`,
-        riskLevel: 'Critical Risk',
-        riskColor: '#F59E0B'
-      };
-    } else if (hemorrhagesCount >= 2 || darkSpotsTotal >= 4) {
-      return {
-        key: 'nerves',
-        name: t('body_explorer.nerves'),
-        trigger: `${darkSpotsTotal} Microaneurysms / Focal Hemorrhages`,
-        riskLevel: 'High Risk',
-        riskColor: '#00B4D8'
-      };
-    } else if (diagnosedGrade >= 3) {
-      return {
-        key: 'heart',
-        name: t('body_explorer.heart'),
-        trigger: `Severe Capillary Non-Perfusion (Grade ${diagnosedGrade})`,
-        riskLevel: 'Severe Risk',
-        riskColor: '#EF4444'
-      };
-    } else {
-      return {
-        key: 'kidneys',
-        name: t('body_explorer.kidneys'),
-        trigger: 'Early Microvascular Permeability',
-        riskLevel: 'Moderate Monitoring',
-        riskColor: '#10B981'
+        key: gv.organ_key,
+        name: gv.organ_name || t(`body_explorer.${gv.organ_key}`) || 'Target Organ',
+        trigger: gv.primary_retinal_trigger || `Observed by Google Vision AI: ${state.result.grade_label}`,
+        rationale: gv.clinical_rationale || 'Vascular cascade linkage based on observed fundus lesions.',
+        riskLevel: gv.risk_level || (diagnosedGrade >= 3 ? 'Critical Risk' : 'High Risk'),
+        riskColor: point.color
       };
     }
-  }, [exudatesCount, hemorrhagesCount, darkSpotsTotal, diagnosedGrade, t]);
+
+    // 2. Multi-feature clinical calculation
+    const quads = state.result?.quadrant_distribution || {};
+    const macularThreat = state.result?.macular_threat || '';
+    const message = (state.result?.message || '').toLowerCase();
+
+    if (diagnosedGrade >= 4) {
+      return {
+        key: 'heart',
+        name: t('body_explorer.heart') || 'Cardiovascular Network (Heart)',
+        trigger: `Proliferative Neovascularization & Diffuse Ischemia (Grade ${diagnosedGrade})`,
+        rationale: 'Severe retinal capillary occlusion and high VEGF release correlate with silent myocardial ischemia and coronary microvascular dysfunction.',
+        riskLevel: 'Critical Risk',
+        riskColor: '#EF4444'
+      };
+    }
+
+    if (message.includes('cotton wool') || message.includes('arteriol') || (quads.superior_temporal || 0) >= 8) {
+      return {
+        key: 'brain',
+        name: t('body_explorer.brain') || 'Cerebrovascular Network (Brain)',
+        trigger: `Temporal Arcade Arteriolar Narrowing (${quads.superior_temporal || 0} temporal lesions)`,
+        rationale: 'Retinal temporal arterioles share embryological and physiological homology with cerebral penetrating arteries, predicting elevated stroke and ischemic attack risk.',
+        riskLevel: 'High Risk',
+        riskColor: '#818CF8'
+      };
+    }
+
+    if (exudatesCount >= 8 || macularThreat.includes('High Risk') || macularThreat.includes('Macular Threat')) {
+      return {
+        key: 'kidneys',
+        name: t('body_explorer.kidneys') || 'Renal Glomeruli (Kidneys)',
+        trigger: `${exudatesCount} Hard Exudates & Macular Barrier Leakage`,
+        rationale: 'Circinate lipid exudation reflects blood-retinal barrier breakdown, paralleling glomerular podocyte disruption and impending diabetic nephropathy.',
+        riskLevel: 'High Risk',
+        riskColor: '#F59E0B'
+      };
+    }
+
+    if ((quads.inferior_temporal || 0) + (quads.inferior_nasal || 0) >= 8) {
+      return {
+        key: 'feet',
+        name: t('body_explorer.feet') || 'Lower Extremities (Feet)',
+        trigger: `Dependent Inferior Quadrant Capillary Stasis (${(quads.inferior_temporal || 0) + (quads.inferior_nasal || 0)} inferior lesions)`,
+        rationale: 'Inferior retinal microvascular drop-out correlates with gravity-dependent hydrostatic capillary strain, indicating peripheral arterial disease and ulceration risk.',
+        riskLevel: 'Moderate Risk',
+        riskColor: '#34D399'
+      };
+    }
+
+    if (diagnosedGrade === 1 || darkSpotsTotal <= 4) {
+      return {
+        key: 'nerves',
+        name: t('body_explorer.nerves') || 'Peripheral Neuropathy (Nerves)',
+        trigger: `${darkSpotsTotal} Early Microaneurysms with Preserved Fovea`,
+        rationale: 'Earliest focal retinal pericyte drop-out reflects polyol pathway hyperactivity, mirroring subclinical distal symmetrical polyneuropathy.',
+        riskLevel: 'Moderate Risk',
+        riskColor: '#00B4D8'
+      };
+    }
+
+    return {
+      key: 'blood_vessels',
+      name: t('body_explorer.blood_vessels') || 'Systemic Endothelium (Blood Vessels)',
+      trigger: `Diffuse 4-Quadrant Microaneurysm Spread (${darkSpotsTotal} lesions)`,
+      rationale: 'Multi-quadrant microvascular distribution demonstrates generalized endothelial nitric oxide depletion and systemic capillary hyperpermeability.',
+      riskLevel: 'Moderate Risk',
+      riskColor: '#D946EF'
+    };
+  }, [state.result, exudatesCount, darkSpotsTotal, diagnosedGrade, t]);
 
   // Default selection: If patient has scan data, immediately open the next vulnerable organ!
-  const [selectedOrgan, setSelectedOrgan] = useState(() => (hasPatientData && nextOrgan.key ? nextOrgan.key : 'kidneys'));
+  const [selectedOrgan, setSelectedOrgan] = useState(() => (hasPatientData && nextOrgan.key ? nextOrgan.key : 'eyes'));
   const [dimension, setDimension] = useState('3d'); // '3d' | '2d'
   const [renderMode, setRenderMode] = useState('clinical'); // 'clinical' | 'hologram' | 'xray'
   const [viewPreset, setViewPreset] = useState('front'); // 'front' | 'side' | 'back' | 'upper' | 'lower'
@@ -464,9 +513,14 @@ export default function BodyExplorerPage() {
             <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '4px 0 2px', color: 'var(--text-primary)' }}>
               {nextOrgan.name}
             </h3>
-            <p className="text-xs text-muted" style={{ margin: '0 0 8px', lineHeight: 1.4 }}>
+            <p className="text-xs text-muted" style={{ margin: '0 0 4px', lineHeight: 1.4 }}>
               <strong>Triggered by scan:</strong> {nextOrgan.trigger}
             </p>
+            {nextOrgan.rationale && (
+              <p className="text-xs" style={{ margin: '0 0 10px', color: 'var(--text-secondary)', lineHeight: 1.35, fontSize: '11px', background: 'rgba(255,255,255,0.5)', padding: '6px 8px', borderRadius: 'var(--radius-sm)' }}>
+                {nextOrgan.rationale}
+              </p>
+            )}
 
             <button
               className="btn btn-sm btn-primary"

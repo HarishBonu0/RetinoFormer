@@ -2,7 +2,7 @@
 RetinaFormer API Schemas & Data Contracts.
 """
 
-from typing import Optional, Dict
+from typing import Optional, Dict, List, Any
 from pydantic import BaseModel, Field
 
 
@@ -33,4 +33,6 @@ class PredictionResponse(BaseModel):
     exudates_count: Optional[int] = Field(0, description="Total count of hard exudates")
     macular_threat: Optional[str] = Field("Preserved Foveal Zone", description="Assessment of macular threat")
     quadrant_distribution: Optional[Dict[str, int]] = Field(None, description="Lesion counts per retinal quadrant")
+    next_organ_at_risk: Optional[Dict[str, Any]] = Field(None, description="Systemic microvascular organ predicted next at risk")
+    detected_lesions: Optional[List[Dict[str, Any]]] = Field(None, description="Spatial coordinates of detected lesions")
     is_mock: bool = Field(False, description="Flag indicating if output is a simulated demonstration")

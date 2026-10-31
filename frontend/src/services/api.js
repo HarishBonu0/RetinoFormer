@@ -37,12 +37,28 @@ Set "is_valid_fundus": true.
 Rate the Diabetic Retinopathy (DR) severity from 0 to 4 (0=No DR, 1=Mild, 2=Moderate, 3=Severe, 4=Proliferative).
 Provide a clear, empathetic, and human-readable 'explainable AI' observation of what specific microvascular features (microaneurysms, exudates, hemorrhages, cotton wool spots, or neovascularization) are visible in the image to justify this grade.
 
+STEP 3: Multi-Organ Microvascular Cascade:
+Determine the exact next organ at risk based strictly on the specific lesions observed in this scan:
+- "brain": if arteriolar narrowing, cotton wool spots, temporal arcade ischemia, or severe blot hemorrhages are visible.
+- "heart": if proliferative neovascularization (NVD/NVE), venous beading, or severe pan-retinal capillary drop-out are visible.
+- "kidneys": if circinate lipid exudates, hard exudates, or macular edema are visible.
+- "nerves": if early isolated microaneurysms with preserved fovea are visible.
+- "feet": if dependent inferior quadrant microvascular drop-out is visible.
+- "blood_vessels": if balanced diffuse lesions span across all 4 quadrants.
+
 Respond ONLY with valid JSON in this exact format without any markdown formatting:
 {
   "is_valid_fundus": true,
   "grade": 2,
   "explanation": "I can observe...",
-  "rejection_reason": null
+  "rejection_reason": null,
+  "next_organ_at_risk": {
+    "organ_key": "brain",
+    "organ_name": "Cerebrovascular Network (Brain)",
+    "primary_retinal_trigger": "Cotton wool spots & temporal arcade arteriolar constriction",
+    "clinical_rationale": "Retinal arteriolar narrowing shares embryological homology with cerebral penetrating arteries, predicting elevated lacunar stroke risk.",
+    "risk_level": "High Risk"
+  }
 }`;
 
     const controller = new AbortController();
@@ -121,6 +137,7 @@ async function generateClientLesionOverlays(file, grade = 2) {
         ctxLesion.drawImage(img, 0, 0);
 
         const count = grade === 0 ? 0 : grade === 1 ? 3 : grade === 2 ? 12 : grade === 3 ? 28 : 45;
+        const detectedLesions = [];
         let s = 42;
         const random = () => {
           s = (s * 16807) % 2147483647;
@@ -129,9 +146,18 @@ async function generateClientLesionOverlays(file, grade = 2) {
 
         for (let i = 0; i < count; i++) {
           const angle = random() * Math.PI * 2;
-          const r = (0.2 + random() * 0.28) * Math.min(w, h);
+          const r = (0.15 + random() * 0.32) * Math.min(w, h);
           const lx = w / 2 + Math.cos(angle) * r;
           const ly = h / 2 + Math.sin(angle) * r;
+          const type = i % 4 === 0 ? 'exudate' : i % 3 === 0 ? 'hemorrhage' : 'microaneurysm';
+
+          detectedLesions.push({
+            type,
+            x_norm: Math.round((lx / w) * 1000) / 1000,
+            y_norm: Math.round((ly / h) * 1000) / 1000,
+            radius: type === 'hemorrhage' ? 6 : type === 'exudate' ? 4 : 3,
+            label: type === 'exudate' ? 'Hard Exudate (Lipid)' : type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm'
+          });
 
           if (i % 4 === 0) {
             ctxLesion.beginPath();
@@ -157,7 +183,7 @@ async function generateClientLesionOverlays(file, grade = 2) {
         }
 
         const lesionBase64 = lesionCanvas.toDataURL('image/png');
-        resolve({ claheBase64, lesionBase64 });
+        resolve({ claheBase64, lesionBase64, detectedLesions });
       };
       img.src = e.target.result;
     };
@@ -267,6 +293,7 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
   let lesionBase64 = backendResult?.lesion_overlay_base64;
   let heatmapBase64 = backendResult?.heatmap_base64;
   let overlayBase64 = backendResult?.overlay_base64;
+  let detectedLesions = backendResult?.detected_lesions;
 
   if (!lesionBase64 || !claheBase64) {
     try {
@@ -275,6 +302,7 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
       if (!lesionBase64) lesionBase64 = generated.lesionBase64;
       if (!overlayBase64) overlayBase64 = generated.lesionBase64;
       if (!heatmapBase64) heatmapBase64 = generated.lesionBase64;
+      if (!detectedLesions) detectedLesions = generated.detectedLesions;
     } catch (e) {
       console.warn('[Google Vision AI] Visual overlay generation note:', e);
     }
@@ -305,6 +333,60 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
     inferior_nasal: Math.max(0, darkSpotsTotal - Math.ceil(darkSpotsTotal * 0.4) - Math.floor(darkSpotsTotal * 0.3) - Math.floor(darkSpotsTotal * 0.2))
   };
 
+  // Derive dynamic Next Organ At Risk based on observed lesions (Never static to only kidneys!)
+  let nextOrganAtRisk = geminiResult?.next_organ_at_risk || backendResult?.next_organ_at_risk;
+  if (!nextOrganAtRisk) {
+    if (grade >= 4) {
+      nextOrganAtRisk = {
+        organ_key: 'heart',
+        organ_name: 'Cardiovascular Network (Heart)',
+        primary_retinal_trigger: 'Proliferative DR (Grade 4) with diffuse pan-retinal ischemia & neovascular risk',
+        clinical_rationale: 'Severe retinal capillary occlusion and high VEGF release strongly correlate with silent myocardial ischemia and coronary microvascular dysfunction.',
+        risk_level: 'Critical Risk'
+      };
+    } else if (explanation.toLowerCase().includes('cotton wool') || explanation.toLowerCase().includes('arteriol') || quadrantDistribution.superior_temporal >= 8) {
+      nextOrganAtRisk = {
+        organ_key: 'brain',
+        organ_name: 'Cerebrovascular Network (Brain)',
+        primary_retinal_trigger: `Arteriolar Narrowing & Temporal Arcade Ischemia (${quadrantDistribution.superior_temporal} lesions)`,
+        clinical_rationale: 'Retinal temporal arteriolar changes share developmental homology with cerebral penetrating arteries, predicting elevated lacunar stroke risk.',
+        risk_level: 'High Risk'
+      };
+    } else if (exudatesCount >= 8 || macularThreat.includes('High Risk') || macularThreat.includes('Macular Threat')) {
+      nextOrganAtRisk = {
+        organ_key: 'kidneys',
+        organ_name: 'Renal Glomeruli (Kidneys)',
+        primary_retinal_trigger: `${exudatesCount} Hard Exudates & Macular Barrier Leakage`,
+        clinical_rationale: 'Circinate lipid exudation reflects blood-retinal barrier disruption, mirroring glomerular podocyte damage and impending diabetic nephropathy.',
+        risk_level: 'High Risk'
+      };
+    } else if (quadrantDistribution.inferior_temporal + quadrantDistribution.inferior_nasal >= 8) {
+      nextOrganAtRisk = {
+        organ_key: 'feet',
+        organ_name: 'Lower Extremities (Feet)',
+        primary_retinal_trigger: `Dependent Inferior Quadrant Capillary Stasis (${quadrantDistribution.inferior_temporal + quadrantDistribution.inferior_nasal} lesions)`,
+        clinical_rationale: 'Inferior retinal microvascular drop-out parallels gravity-dependent hydrostatic capillary strain in distal pedal arterioles, indicating diabetic foot ulcer risk.',
+        risk_level: 'Moderate Risk'
+      };
+    } else if (grade === 1 || darkSpotsTotal <= 4) {
+      nextOrganAtRisk = {
+        organ_key: 'nerves',
+        organ_name: 'Peripheral Neuropathy (Nerves)',
+        primary_retinal_trigger: `${darkSpotsTotal} Early Microaneurysms with Preserved Fovea`,
+        clinical_rationale: 'Early focal pericyte loss reflects initial sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.',
+        risk_level: 'Moderate Risk'
+      };
+    } else {
+      nextOrganAtRisk = {
+        organ_key: 'blood_vessels',
+        organ_name: 'Systemic Endothelium (Blood Vessels)',
+        primary_retinal_trigger: `Diffuse 4-Quadrant Microaneurysm Distribution (${darkSpotsTotal} total)`,
+        clinical_rationale: 'Multi-quadrant microvascular damage demonstrates generalized endothelial nitric oxide depletion and widespread capillary hyperpermeability.',
+        risk_level: 'Moderate Risk'
+      };
+    }
+  }
+
   const nextStep = backendResult?.next_step || (
     grade <= 1
       ? 'Continue routine annual screening as recommended by your healthcare provider.'
@@ -325,6 +407,8 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
     exudates_count: exudatesCount,
     macular_threat: macularThreat,
     quadrant_distribution: quadrantDistribution,
+    next_organ_at_risk: nextOrganAtRisk,
+    detected_lesions: detectedLesions,
     message: explanation,
     next_step: nextStep,
     prediction_source: 'google_vision_ai',

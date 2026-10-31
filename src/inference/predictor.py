@@ -138,6 +138,85 @@ class RetinaFormerPredictor:
             f"IN: {biomarkers['quadrant_distribution']['inferior_nasal']}"
         )
 
+        # Determine Next Organ At Risk based on quantitative biomarkers
+        quads = biomarkers["quadrant_distribution"]
+        if predicted_class >= 4:
+            next_organ = {
+                "organ_key": "heart",
+                "organ_name": "Cardiovascular Network (Heart)",
+                "primary_retinal_trigger": f"Proliferative DR (Grade 4) with pan-retinal ischemia & neovascularization",
+                "clinical_rationale": "Severe retinal capillary occlusion and high VEGF release correlate with silent myocardial ischemia and coronary microvascular dysfunction.",
+                "risk_level": "Critical Risk"
+            }
+        elif biomarkers["exudates_count"] >= 8 or "High Risk" in biomarkers["macular_threat"]:
+            next_organ = {
+                "organ_key": "kidneys",
+                "organ_name": "Renal Glomeruli (Kidneys)",
+                "primary_retinal_trigger": f"{biomarkers['exudates_count']} Hard Exudates & Macular Barrier Leakage",
+                "clinical_rationale": "Circinate lipid exudation reflects blood-retinal barrier disruption, mirroring glomerular podocyte damage and impending diabetic nephropathy.",
+                "risk_level": "High Risk"
+            }
+        elif quads["superior_temporal"] >= 10 or (quads["superior_temporal"] + quads["inferior_temporal"] >= 18):
+            next_organ = {
+                "organ_key": "brain",
+                "organ_name": "Cerebrovascular Network (Brain)",
+                "primary_retinal_trigger": f"Temporal Arcade Microvascular Non-Perfusion ({quads['superior_temporal']} lesions)",
+                "clinical_rationale": "Retinal temporal arteriolar changes share developmental homology with cerebral penetrating arteries, predicting elevated lacunar stroke risk.",
+                "risk_level": "High Risk"
+            }
+        elif quads["inferior_temporal"] + quads["inferior_nasal"] >= 12:
+            next_organ = {
+                "organ_key": "feet",
+                "organ_name": "Lower Extremities (Feet)",
+                "primary_retinal_trigger": f"Dependent Inferior Quadrant Capillary Stasis ({quads['inferior_temporal'] + quads['inferior_nasal']} lesions)",
+                "clinical_rationale": "Inferior retinal microvascular drop-out parallels gravity-dependent hydrostatic capillary strain in distal pedal arterioles, indicating diabetic foot ulcer risk.",
+                "risk_level": "Moderate Risk"
+            }
+        elif predicted_class == 1 or biomarkers["dark_spots_total"] <= 6:
+            next_organ = {
+                "organ_key": "nerves",
+                "organ_name": "Peripheral Neuropathy (Nerves)",
+                "primary_retinal_trigger": f"{biomarkers['dark_spots_total']} Early Microaneurysms with Preserved Fovea",
+                "clinical_rationale": "Early focal pericyte loss reflects initial sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.",
+                "risk_level": "Moderate Risk"
+            }
+        else:
+            next_organ = {
+                "organ_key": "blood_vessels",
+                "organ_name": "Systemic Endothelium (Blood Vessels)",
+                "primary_retinal_trigger": f"Diffuse 4-Quadrant Microaneurysm Distribution ({biomarkers['dark_spots_total']} total)",
+                "clinical_rationale": "Multi-quadrant microvascular damage demonstrates generalized endothelial nitric oxide depletion and widespread capillary hyperpermeability.",
+                "risk_level": "Moderate Risk"
+            }
+
+        # Format detected lesions with normalized coordinates [0, 1] for 3D sphere projection
+        detected_lesions = []
+        img_h, img_w = img_rgb.shape[:2]
+        for ma in biomarkers.get("microaneurysms", []):
+            detected_lesions.append({
+                "type": "microaneurysm",
+                "x_norm": round(ma["x"] / max(img_w, 1), 4),
+                "y_norm": round(ma["y"] / max(img_h, 1), 4),
+                "radius": ma.get("radius", 3),
+                "label": "Microaneurysm (Focal Dilatation)"
+            })
+        for hem in biomarkers.get("hemorrhages", []):
+            detected_lesions.append({
+                "type": "hemorrhage",
+                "x_norm": round(hem["x"] / max(img_w, 1), 4),
+                "y_norm": round(hem["y"] / max(img_h, 1), 4),
+                "radius": hem.get("radius", 6),
+                "label": "Blot Hemorrhage (Capillary Rupture)"
+            })
+        for ex in biomarkers.get("exudates", []):
+            detected_lesions.append({
+                "type": "exudate",
+                "x_norm": round(ex["x"] / max(img_w, 1), 4),
+                "y_norm": round(ex["y"] / max(img_h, 1), 4),
+                "radius": ex.get("radius", 4),
+                "label": "Hard Exudate (Lipid Deposit)"
+            })
+
         source = "google_vision_ai"
 
         return {
@@ -157,5 +236,7 @@ class RetinaFormerPredictor:
             "exudates_count": biomarkers["exudates_count"],
             "macular_threat": biomarkers["macular_threat"],
             "quadrant_distribution": biomarkers["quadrant_distribution"],
+            "next_organ_at_risk": next_organ,
+            "detected_lesions": detected_lesions[:50],
             "is_mock": False
         }

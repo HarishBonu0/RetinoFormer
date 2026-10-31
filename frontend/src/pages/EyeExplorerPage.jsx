@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   RotateCcw,
   ZoomIn,
@@ -15,7 +15,15 @@ import {
   Play,
   Pause,
   AlertTriangle,
-  Activity
+  Activity,
+  Image as ImageIcon,
+  Flame,
+  Crosshair,
+  ArrowRight,
+  Heart,
+  Brain,
+  CircleDot,
+  Footprints
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAppState } from '../context/AppStateContext';
@@ -42,15 +50,31 @@ export default function EyeExplorerPage() {
   const containerRef = useRef(null);
 
   const diagnosedGrade = state.result?.predicted_class;
+  const hasPatientScan = !!(state.result && (state.uploadedImage?.dataUrl || state.result?.fundus_image_url || state.result?.heatmap_base64));
   const initialStage = diagnosedGrade !== undefined ? (STAGES[diagnosedGrade] || 'normal') : 'normal';
-  
+
   const [stage, setStage] = useState(initialStage);
   const [selectedPart, setSelectedPart] = useState('retina');
   const [dimension, setDimension] = useState('3d'); // '3d' | '2d'
   const [renderMode, setRenderMode] = useState('clinical'); // 'clinical' | 'hologram' | 'xray'
-  const [viewPreset, setViewPreset] = useState('cross_section'); // 'cross_section' | 'front' | 'side' | 'posterior' | 'interior'
+  const [viewPreset, setViewPreset] = useState(() => hasPatientScan ? 'fundus' : 'cross_section');
   const [autoRotate, setAutoRotate] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(null);
+  const [projectionLayer, setProjectionLayer] = useState(() => hasPatientScan ? 'scan' : 'textbook');
+
+  // Patient Biomarker Telemetry
+  const darkSpotsTotal = state.result?.dark_spots_total ?? 0;
+  const microaneurysmsCount = state.result?.microaneurysms_count ?? Math.round(darkSpotsTotal * 0.75);
+  const hemorrhagesCount = state.result?.hemorrhages_count ?? (darkSpotsTotal - microaneurysmsCount);
+  const exudatesCount = state.result?.exudates_count ?? 0;
+  const macularThreat = state.result?.macular_threat || (diagnosedGrade >= 3 ? 'Macular Threat Detected' : 'Preserved Foveal Zone');
+  const quadrants = state.result?.quadrant_distribution || {
+    superior_temporal: 0,
+    inferior_temporal: 0,
+    superior_nasal: 0,
+    inferior_nasal: 0
+  };
+  const nextOrgan = state.result?.next_organ_at_risk;
 
   // ── 2D Canvas Fallback ────────────────────────────────────
   const drawEye2D = useCallback((ctx, w, h) => {
@@ -178,29 +202,40 @@ export default function EyeExplorerPage() {
           </button>
         </div>
 
-        {/* 3D Shading Mode Switcher */}
-        {dimension === '3d' && (
+        {/* 3D Retinal Projection Layer Switcher (When Patient Scan is Available) */}
+        {dimension === '3d' && hasPatientScan && (
           <div className="explorer-pill-group">
             <button
-              className={`explorer-pill-btn ${renderMode === 'clinical' ? 'active' : ''}`}
-              onClick={() => setRenderMode('clinical')}
+              className={`explorer-pill-btn ${projectionLayer === 'scan' ? 'active' : ''}`}
+              onClick={() => setProjectionLayer('scan')}
+              title="Project patient's real fundus photo onto 3D retina"
+            >
+              <ImageIcon size={14} />
+              <span>Patient Scan</span>
+            </button>
+            <button
+              className={`explorer-pill-btn ${projectionLayer === 'heatmap' ? 'active' : ''}`}
+              onClick={() => setProjectionLayer('heatmap')}
+              title="Project AI Grad-CAM attention heatmap onto 3D retina"
+            >
+              <Flame size={14} />
+              <span>Grad-CAM</span>
+            </button>
+            <button
+              className={`explorer-pill-btn ${projectionLayer === 'overlay' ? 'active' : ''}`}
+              onClick={() => setProjectionLayer('overlay')}
+              title="Project detected lesion overlay onto 3D retina"
+            >
+              <Crosshair size={14} />
+              <span>Lesion Map</span>
+            </button>
+            <button
+              className={`explorer-pill-btn ${projectionLayer === 'textbook' ? 'active' : ''}`}
+              onClick={() => setProjectionLayer('textbook')}
+              title="View textbook reference anatomy"
             >
               <Sparkles size={14} />
-              <span>{t('body_explorer.mode_clinical') || 'Clinical Glass'}</span>
-            </button>
-            <button
-              className={`explorer-pill-btn ${renderMode === 'hologram' ? 'active' : ''}`}
-              onClick={() => setRenderMode('hologram')}
-            >
-              <Zap size={14} />
-              <span>{t('body_explorer.mode_hologram') || 'Cyber Hologram'}</span>
-            </button>
-            <button
-              className={`explorer-pill-btn ${renderMode === 'xray' ? 'active' : ''}`}
-              onClick={() => setRenderMode('xray')}
-            >
-              <Eye size={14} />
-              <span>{t('body_explorer.mode_xray') || 'X-Ray'}</span>
+              <span>Textbook</span>
             </button>
           </div>
         )}
@@ -209,39 +244,101 @@ export default function EyeExplorerPage() {
         {dimension === '3d' && (
           <div className="explorer-pill-group">
             <button
+              className={`explorer-pill-btn ${viewPreset === 'fundus' ? 'active' : ''}`}
+              onClick={() => setViewPreset('fundus')}
+              title="Direct ophthalmic inspection of the concave retina"
+            >
+              Fundus View
+            </button>
+            <button
               className={`explorer-pill-btn ${viewPreset === 'cross_section' ? 'active' : ''}`}
               onClick={() => setViewPreset('cross_section')}
+              title="Cross-sectional anatomical cutaway"
             >
               Cross-Section
             </button>
             <button
               className={`explorer-pill-btn ${viewPreset === 'front' ? 'active' : ''}`}
               onClick={() => setViewPreset('front')}
+              title="Anterior pole looking through the pupil"
             >
               Anterior Pole
             </button>
             <button
               className={`explorer-pill-btn ${viewPreset === 'side' ? 'active' : ''}`}
               onClick={() => setViewPreset('side')}
+              title="Lateral side profile"
             >
               Lateral
             </button>
+          </div>
+        )}
+
+        {/* 3D Shading Mode Switcher */}
+        {dimension === '3d' && (
+          <div className="explorer-pill-group">
             <button
-              className={`explorer-pill-btn ${viewPreset === 'posterior' ? 'active' : ''}`}
-              onClick={() => setViewPreset('posterior')}
+              className={`explorer-pill-btn ${renderMode === 'clinical' ? 'active' : ''}`}
+              onClick={() => setRenderMode('clinical')}
             >
-              Fundus View
+              <Sparkles size={14} />
+              <span>Clinical Glass</span>
+            </button>
+            <button
+              className={`explorer-pill-btn ${renderMode === 'hologram' ? 'active' : ''}`}
+              onClick={() => setRenderMode('hologram')}
+            >
+              <Zap size={14} />
+              <span>Hologram</span>
+            </button>
+            <button
+              className={`explorer-pill-btn ${renderMode === 'xray' ? 'active' : ''}`}
+              onClick={() => setRenderMode('xray')}
+            >
+              <Eye size={14} />
+              <span>X-Ray</span>
             </button>
           </div>
         )}
       </div>
+
+      {/* ── Active 3D Projection Status Pill ─────────────────────── */}
+      {dimension === '3d' && hasPatientScan && projectionLayer !== 'textbook' && (
+        <div style={{
+          position: 'absolute',
+          top: '76px',
+          left: '420px',
+          zIndex: 15,
+          pointerEvents: 'none'
+        }}>
+          <div style={{
+            background: 'rgba(15, 23, 42, 0.88)',
+            backdropFilter: 'blur(8px)',
+            border: '1px solid rgba(6, 214, 160, 0.4)',
+            padding: '6px 14px',
+            borderRadius: '20px',
+            fontSize: '11px',
+            fontWeight: 600,
+            color: '#FFFFFF',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.2)'
+          }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#06D6A0', boxShadow: '0 0 8px #06D6A0' }} />
+            <span>
+              Live 3D Patient Projection Active: {state.result?.grade_label || `Grade ${diagnosedGrade}`} • {darkSpotsTotal} Lesions Mapped into 3D Retina
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ── 3D Viewport Bottom Toolbar ───────────────────────────── */}
       {dimension === '3d' && (
         <div className="explorer-bottom-bar">
           <div className="explorer-hint-badge">
             <Compass size={15} style={{ color: 'var(--accent-primary)' }} />
-            <span>360° 3D Eye Orbit • Drag to rotate globe • Scroll to zoom in/out • Click structures to inspect</span>
+            <span>360° 3D Eye Orbit • Drag to rotate globe • Scroll to zoom • Hover 3D lesion spheres to inspect</span>
           </div>
 
           <div style={{ display: 'flex', gap: '8px', pointerEvents: 'auto', alignItems: 'center' }}>
@@ -294,6 +391,10 @@ export default function EyeExplorerPage() {
             viewPreset={viewPreset}
             zoomTrigger={zoomTrigger}
             t={t}
+            patientResult={state.result}
+            uploadedImage={state.uploadedImage}
+            projectionLayer={projectionLayer}
+            hasScan={hasPatientScan}
           />
         ) : (
           <canvas ref={canvasRef} className="explorer-canvas" />
@@ -308,13 +409,13 @@ export default function EyeExplorerPage() {
           right: 'auto',
           borderRight: '1px solid var(--glass-border)',
           borderLeft: 'none',
-          width: '400px',
-          maxWidth: '90vw',
+          width: '420px',
+          maxWidth: '92vw',
           overflowY: 'auto'
         }}
       >
         <button
-          className="btn btn-ghost btn-sm mb-4"
+          className="btn btn-ghost btn-sm mb-3"
           onClick={() => navigate(state.result ? '/result' : '/')}
           style={{ width: 'fit-content' }}
         >
@@ -324,33 +425,121 @@ export default function EyeExplorerPage() {
         <h1 className="text-h2 mb-1">{t('eye_explorer.title')}</h1>
         <p className="text-caption mb-3">{t('eye_explorer.subtitle')}</p>
 
-        {/* DR Progression Stage Selector */}
-        <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(0,0,0,0.02)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Diabetic Retinopathy Stage Simulation
-            </span>
-            {diagnosedGrade !== undefined && (
-              <span className="badge" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3B82F6', fontSize: '10px' }}>
-                Diagnosed: Grade {diagnosedGrade}
+        {/* ── 1. Patient Retinal Scan 3D Telemetry Card ── */}
+        {hasPatientScan && (
+          <div style={{
+            padding: '14px',
+            marginBottom: '16px',
+            background: 'linear-gradient(135deg, rgba(6, 214, 160, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
+            border: '1.5px solid rgba(6, 214, 160, 0.35)',
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: '0 4px 16px rgba(6, 214, 160, 0.12)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#06D6A0' }}>
+                📍 Analyzed Patient Scan Telemetry
               </span>
+              <span className="badge" style={{ backgroundColor: 'rgba(59, 130, 246, 0.15)', color: '#3B82F6', fontSize: '10px', fontWeight: 700 }}>
+                {state.result?.grade_label || `Grade ${diagnosedGrade}`}
+              </span>
+            </div>
+
+            {/* 3D Lesion Breakdown */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', margin: '8px 0 10px' }}>
+              <div style={{ background: 'rgba(239, 68, 68, 0.08)', padding: '6px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(239, 68, 68, 0.2)', textAlign: 'center' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#EF4444' }}>{microaneurysmsCount}</div>
+                <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Microaneurysms</div>
+              </div>
+              <div style={{ background: 'rgba(153, 27, 27, 0.08)', padding: '6px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(153, 27, 27, 0.2)', textAlign: 'center' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#991B1B' }}>{hemorrhagesCount}</div>
+                <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Hemorrhages</div>
+              </div>
+              <div style={{ background: 'rgba(245, 158, 11, 0.08)', padding: '6px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(245, 158, 11, 0.2)', textAlign: 'center' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#F59E0B' }}>{exudatesCount}</div>
+                <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Hard Exudates</div>
+              </div>
+            </div>
+
+            {/* Quadrant Distribution */}
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px', lineHeight: 1.4 }}>
+              <strong>4-Quadrant Microvascular Spread:</strong>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+                <span className="badge" style={{ fontSize: '9px', backgroundColor: 'rgba(0,0,0,0.04)' }}>
+                  ST: {quadrants.superior_temporal || 0}
+                </span>
+                <span className="badge" style={{ fontSize: '9px', backgroundColor: 'rgba(0,0,0,0.04)' }}>
+                  IT: {quadrants.inferior_temporal || 0}
+                </span>
+                <span className="badge" style={{ fontSize: '9px', backgroundColor: 'rgba(0,0,0,0.04)' }}>
+                  SN: {quadrants.superior_nasal || 0}
+                </span>
+                <span className="badge" style={{ fontSize: '9px', backgroundColor: 'rgba(0,0,0,0.04)' }}>
+                  IN: {quadrants.inferior_nasal || 0}
+                </span>
+              </div>
+            </div>
+
+            {/* Linked Systemic Cascade */}
+            {nextOrgan && (
+              <div style={{
+                marginTop: '10px',
+                paddingTop: '8px',
+                borderTop: '1px solid rgba(0,0,0,0.06)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px'
+              }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#EF4444', textTransform: 'uppercase' }}>
+                    Next Vulnerable Organ:
+                  </div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {nextOrgan.organ_name || 'Systemic Network'}
+                  </div>
+                </div>
+                <button
+                  className="btn btn-xs btn-primary"
+                  onClick={() => navigate('/body-explorer')}
+                  style={{ fontSize: '10px', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
+                >
+                  <span>3D Body Model</span>
+                  <ArrowRight size={12} />
+                </button>
+              </div>
             )}
           </div>
-          <div style={{ display: 'flex', gap: '4px', overflowX: 'auto', paddingBottom: '4px' }}>
-            {STAGES.map((s, idx) => (
-              <button
-                key={s}
-                className={`btn btn-xs ${stage === s ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setStage(s)}
-                style={{ fontSize: '10px', padding: '4px 8px', whiteSpace: 'nowrap' }}
-              >
-                G{idx}: {t(`eye_explorer.stage_${s}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
 
-        {/* Selected Anatomical Structure Detail Card */}
+        {/* ── 2. DR Progression Stage Selector (When in Textbook Mode) ── */}
+        {(projectionLayer === 'textbook' || !hasPatientScan) && (
+          <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(0,0,0,0.02)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Diabetic Retinopathy Stage Simulation
+              </span>
+              {diagnosedGrade !== undefined && (
+                <span className="badge" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3B82F6', fontSize: '10px' }}>
+                  Diagnosed: Grade {diagnosedGrade}
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '4px', overflowX: 'auto', paddingBottom: '4px' }}>
+              {STAGES.map((s, idx) => (
+                <button
+                  key={s}
+                  className={`btn btn-xs ${stage === s ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setStage(s)}
+                  style={{ fontSize: '10px', padding: '4px 8px', whiteSpace: 'nowrap' }}
+                >
+                  G{idx}: {t(`eye_explorer.stage_${s}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── 3. Selected Anatomical Structure Detail Card ── */}
         <div
           className="explorer-info card mb-6"
           style={{
@@ -388,7 +577,6 @@ export default function EyeExplorerPage() {
               {t(`eye_explorer.${selectedPart}_desc`)}
             </p>
 
-            {/* Pathological Impact at Current Simulated Stage */}
             <div style={{
               padding: '10px 12px',
               background: 'rgba(0,0,0,0.025)',
@@ -399,7 +587,7 @@ export default function EyeExplorerPage() {
               lineHeight: 1.4
             }}>
               <strong style={{ color: selected.color, display: 'block', marginBottom: '3px' }}>
-                Impact in Stage: {stage.toUpperCase()}
+                {isPatientActive ? `Patient Retinal Findings (${stage.toUpperCase()})` : `Impact in Stage: ${stage.toUpperCase()}`}
               </strong>
               {selectedPart === 'retina' && stage === 'normal' && 'Healthy neurosensory retina with intact photoreceptor layer and sealed microcirculation.'}
               {selectedPart === 'retina' && stage === 'mild' && 'Isolated microaneurysms appearing as small red dots on the 3D retina surface.'}
@@ -416,7 +604,7 @@ export default function EyeExplorerPage() {
           </div>
         </div>
 
-        {/* Anatomical Parts List Selector */}
+        {/* ── 4. Anatomical Parts List Selector ── */}
         <div className="anatomy-list mb-6">
           {EYE_PARTS.map((part) => {
             const isCurrent = selectedPart === part.key;

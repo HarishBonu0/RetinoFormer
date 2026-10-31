@@ -71,12 +71,20 @@ export default function ResultPage() {
   const quadrants = result.quadrant_distribution || { superior_temporal: 0, inferior_temporal: 0, superior_nasal: 0, inferior_nasal: 0 };
 
   const nextOrgan = React.useMemo(() => {
+    if (result.next_organ_at_risk?.organ_key) {
+      return {
+        key: result.next_organ_at_risk.organ_key,
+        name: result.next_organ_at_risk.organ_name || result.next_organ_at_risk.organ_key,
+        trigger: result.next_organ_at_risk.primary_retinal_trigger,
+        rationale: result.next_organ_at_risk.clinical_rationale
+      };
+    }
     if (grade >= 4) return { key: 'heart', name: 'Cardiovascular Network (Heart)' };
     if (grade >= 3) return { key: 'brain', name: 'Cerebrovascular Network (Brain)' };
-    if (grade >= 2 || darkSpotsTotal > 15) return { key: 'kidneys', name: 'Renal Glomeruli (Kidneys)' };
+    if (grade >= 2 || exudates >= 8) return { key: 'kidneys', name: 'Renal Glomeruli (Kidneys)' };
     if (grade >= 1 || darkSpotsTotal > 0) return { key: 'nerves', name: 'Peripheral Neuropathy (Nerves)' };
-    return { key: 'kidneys', name: 'Renal Microvasculature' };
-  }, [grade, darkSpotsTotal]);
+    return { key: 'blood_vessels', name: 'Systemic Microvasculature' };
+  }, [result.next_organ_at_risk, grade, darkSpotsTotal, exudates]);
 
   const handleSaveToRecords = async () => {
     if (!isLoggedIn) {
@@ -264,9 +272,10 @@ export default function ResultPage() {
               <div style={{ flex: '1 1 300px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-primary)', fontWeight: 700, fontSize: '13px', marginBottom: '4px' }}>
                   <Heart size={16} />
-                  <span>{t('result.systemic_warning_title')}</span>
+                  <span>Next Vulnerable Organ: {nextOrgan.name}</span>
                 </div>
                 <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {nextOrgan.trigger ? `Retinal biomarker trigger: ${nextOrgan.trigger}. ` : ''}
                   {t('result.systemic_warning_desc')}
                 </p>
               </div>
