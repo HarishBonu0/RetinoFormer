@@ -22,7 +22,7 @@ function fileToBase64(file) {
  * Gracefully returns null if the cloud key/project permissions are pending activation.
  */
 async function callGeminiXAI(file) {
-  if (!GEMINI_API_KEY || !GEMINI_API_KEY.startsWith('AIzaSy')) {
+  if (!GEMINI_API_KEY || (!GEMINI_API_KEY.startsWith('AIzaSy') && !GEMINI_API_KEY.startsWith('AQ.'))) {
     return null;
   }
 
@@ -65,7 +65,7 @@ Respond ONLY with valid JSON in this exact format without any markdown formattin
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
