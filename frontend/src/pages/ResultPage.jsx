@@ -49,6 +49,35 @@ export default function ResultPage() {
   const grade = result?.predicted_class ?? 0;
   const gradeLabel = result?.grade_label || t(`result.grade_${grade}_title`);
 
+  const originalSrc = uploadedImage?.dataUrl;
+  const heatmapSrc = result.heatmap_base64 
+    ? (result.heatmap_base64.startsWith('data:') ? result.heatmap_base64 : `data:image/png;base64,${result.heatmap_base64}`)
+    : null;
+  const overlaySrc = result.overlay_base64
+    ? (result.overlay_base64.startsWith('data:') ? result.overlay_base64 : `data:image/png;base64,${result.overlay_base64}`)
+    : null;
+  const lesionSrc = result.lesion_overlay_base64
+    ? (result.lesion_overlay_base64.startsWith('data:') ? result.lesion_overlay_base64 : `data:image/png;base64,${result.lesion_overlay_base64}`)
+    : null;
+  const claheSrc = result.clahe_base64
+    ? (result.clahe_base64.startsWith('data:') ? result.clahe_base64 : `data:image/png;base64,${result.clahe_base64}`)
+    : null;
+
+  const darkSpotsTotal = result.dark_spots_total ?? 0;
+  const microaneurysms = result.microaneurysms_count ?? 0;
+  const hemorrhages = result.hemorrhages_count ?? 0;
+  const exudates = result.exudates_count ?? 0;
+  const macularThreat = result.macular_threat || "Preserved Foveal Zone";
+  const quadrants = result.quadrant_distribution || { superior_temporal: 0, inferior_temporal: 0, superior_nasal: 0, inferior_nasal: 0 };
+
+  const nextOrgan = React.useMemo(() => {
+    if (grade >= 4) return { key: 'heart', name: 'Cardiovascular Network (Heart)' };
+    if (grade >= 3) return { key: 'brain', name: 'Cerebrovascular Network (Brain)' };
+    if (grade >= 2 || darkSpotsTotal > 15) return { key: 'kidneys', name: 'Renal Glomeruli (Kidneys)' };
+    if (grade >= 1 || darkSpotsTotal > 0) return { key: 'nerves', name: 'Peripheral Neuropathy (Nerves)' };
+    return { key: 'kidneys', name: 'Renal Microvasculature' };
+  }, [grade, darkSpotsTotal]);
+
   const handleSaveToRecords = async () => {
     if (!isLoggedIn) {
       openLogin();
@@ -76,7 +105,7 @@ export default function ResultPage() {
         hemorrhagesCount: hemorrhages,
         exudatesCount: exudates,
         macularThreat: macularThreat,
-        nextOrganAtRisk: nextOrgan.name,
+        nextOrganAtRisk: nextOrgan?.name || 'Renal Microvasculature',
         originalImageUrl: origUrl,
         heatmapImageUrl: heatUrl,
         lesionOverlayUrl: lesionUrl,
@@ -91,27 +120,6 @@ export default function ResultPage() {
       setIsSaving(false);
     }
   };
-
-  const originalSrc = uploadedImage?.dataUrl;
-  const heatmapSrc = result.heatmap_base64 
-    ? (result.heatmap_base64.startsWith('data:') ? result.heatmap_base64 : `data:image/png;base64,${result.heatmap_base64}`)
-    : null;
-  const overlaySrc = result.overlay_base64
-    ? (result.overlay_base64.startsWith('data:') ? result.overlay_base64 : `data:image/png;base64,${result.overlay_base64}`)
-    : null;
-  const lesionSrc = result.lesion_overlay_base64
-    ? (result.lesion_overlay_base64.startsWith('data:') ? result.lesion_overlay_base64 : `data:image/png;base64,${result.lesion_overlay_base64}`)
-    : null;
-  const claheSrc = result.clahe_base64
-    ? (result.clahe_base64.startsWith('data:') ? result.clahe_base64 : `data:image/png;base64,${result.clahe_base64}`)
-    : null;
-
-  const darkSpotsTotal = result.dark_spots_total ?? 0;
-  const microaneurysms = result.microaneurysms_count ?? 0;
-  const hemorrhages = result.hemorrhages_count ?? 0;
-  const exudates = result.exudates_count ?? 0;
-  const macularThreat = result.macular_threat || "Preserved Foveal Zone";
-  const quadrants = result.quadrant_distribution || { superior_temporal: 0, inferior_temporal: 0, superior_nasal: 0, inferior_nasal: 0 };
 
   return (
     <div className="result-page page-content">

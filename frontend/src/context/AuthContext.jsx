@@ -21,14 +21,24 @@ export function AuthProvider({ children }) {
   const [authModalMode, setAuthModalMode] = useState('login'); // 'login' | 'signup'
 
   // Load and refresh clinical profile from `profiles` table
-  const refreshProfile = useCallback(async (userId) => {
+  const refreshProfile = useCallback(async (userId, fallbackUser = null) => {
     if (!userId) {
       setProfile(null);
       return;
     }
     try {
       const userProfile = await fetchUserProfile(userId);
-      setProfile(userProfile);
+      if (userProfile) {
+        setProfile(userProfile);
+      } else if (fallbackUser) {
+        setProfile({
+          id: fallbackUser.id,
+          email: fallbackUser.email,
+          full_name: fallbackUser.user_metadata?.full_name || fallbackUser.email?.split('@')[0] || 'Patient',
+          role: 'patient',
+          preferred_language: 'en'
+        });
+      }
     } catch (err) {
       console.warn('Profile refresh notice:', err);
     }
@@ -45,7 +55,7 @@ export function AuthProvider({ children }) {
           setSession(initialSession);
           setUser(initialSession?.user || null);
           if (initialSession?.user) {
-            await refreshProfile(initialSession.user.id);
+            await refreshProfile(initialSession.user.id, initialSession.user);
           }
         }
       } catch (err) {
@@ -62,7 +72,7 @@ export function AuthProvider({ children }) {
       setSession(newSession);
       setUser(newSession?.user || null);
       if (newSession?.user) {
-        await refreshProfile(newSession.user.id);
+        await refreshProfile(newSession.user.id, newSession.user);
       } else {
         setProfile(null);
       }

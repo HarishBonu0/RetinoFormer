@@ -197,22 +197,28 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
 
   onStepUpdate(1); // Stage 1: Google Vision Biomarker Scanning
   let backendResult = null;
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-    const response = await fetch(`${API_BASE}/predict`, {
-      method: 'POST',
-      body: formData,
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    if (response.ok) {
-      backendResult = await response.json();
+  const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const hasCustomApiUrl = !!import.meta.env.VITE_API_URL;
+  const shouldAttemptBackend = hasCustomApiUrl || isLocalHost;
+
+  if (shouldAttemptBackend) {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const response = await fetch(`${API_BASE}/predict`, {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (response.ok) {
+        backendResult = await response.json();
+      }
+    } catch (err) {
+      console.warn('[Google Vision AI] Local biomarker inference note:', err.message);
     }
-  } catch (err) {
-    console.warn('[Google Vision AI] Local biomarker inference note:', err.message);
   }
 
   onStepUpdate(2); // Stage 2: Lesion & Dark Spot Quantification
