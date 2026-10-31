@@ -162,3 +162,4 @@ CREATE POLICY "Users can delete own retina scans"
 -- 6. Final Grant Affirmation
 GRANT ALL ON TABLE public.profiles TO anon, authenticated, service_role;
 GRANT ALL ON TABLE public.scans TO anon, authenticated, service_role;
+

@@ -4,6 +4,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useAppState } from '../context/AppStateContext';
 import { navigate } from '../router';
 import { analyzeImage } from '../services/api';
+import { validateFundusImage } from '../utils/imageValidator';
 import UploadZone from '../components/UploadZone';
 import AnalysisProgress from '../components/AnalysisProgress';
 import useScrollReveal from '../hooks/useScrollReveal';
@@ -27,32 +28,40 @@ export default function AnalyzePage() {
   const startAnalysis = async () => {
     if (!image) return;
     
+    // Strict pre-flight validation check
+    const val = await validateFundusImage(image.file);
+    if (!val.isValid) {
+      setError(val.message);
+      return;
+    }
+
     setAnalyzing(true);
     setStep(0);
     setError(null);
     
+    let stepInterval = null;
     try {
-      // Simulate progress steps
-      const stepInterval = setInterval(() => {
-        setStep(s => Math.min(s + 1, 3));
-      }, 800);
+      stepInterval = setInterval(() => {
+        setStep(s => Math.min(s + 1, 2));
+      }, 700);
       
-      const result = await analyzeImage(image.file, (s) => setStep(s));
+      const result = await analyzeImage(image.file, (s) => setStep(Math.min(s, 3)));
       
-      clearInterval(stepInterval);
-      setStep(4); // Complete
+      if (stepInterval) clearInterval(stepInterval);
+      setStep(3); // Stage 4 / Final complete (100%)
       
       // Save to global state
       setUploadedImage(image);
       analysisSuccess(result);
       
-      // Short delay for final animation before navigating
+      // Short delay for final 100% animation before navigating
       setTimeout(() => {
         navigate('/result');
-      }, 800);
+      }, 600);
       
     } catch (err) {
-      console.error(err);
+      if (stepInterval) clearInterval(stepInterval);
+      console.error('Analysis error:', err);
       setError(err.message || t('errors.network'));
       setAnalyzing(false);
     }

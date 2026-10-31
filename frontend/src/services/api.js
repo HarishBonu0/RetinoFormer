@@ -29,13 +29,20 @@ async function callGeminiXAI(file) {
   try {
     const base64Image = await fileToBase64(file);
     const prompt = `You are an expert medical AI assistant specialized in ophthalmology. 
-Analyze this retinal scan for Diabetic Retinopathy (DR).
-Rate the severity from 0 to 4 (0=No DR, 1=Mild, 2=Moderate, 3=Severe, 4=Proliferative).
-Provide a clear, empathetic, and human-readable 'explainable AI' observation of what specific features (like microaneurysms, exudates, hemorrhages, cotton wool spots, or neovascularization) are visible in the image to justify this grade. Speak directly to the user in a reassuring but professional tone.
+STEP 1: Verify whether this image is an ophthalmic retinal fundus photograph (an internal ocular view showing the retina, optic disc, retinal blood vessels, and macula).
+If this is NOT a retinal fundus photograph (e.g. a human face, portrait, selfie, pet, animal, landscape, vehicle, text document, diagram, or everyday object), you MUST return "is_valid_fundus": false.
+
+STEP 2: If and ONLY IF it is a genuine retinal fundus image:
+Set "is_valid_fundus": true.
+Rate the Diabetic Retinopathy (DR) severity from 0 to 4 (0=No DR, 1=Mild, 2=Moderate, 3=Severe, 4=Proliferative).
+Provide a clear, empathetic, and human-readable 'explainable AI' observation of what specific microvascular features (microaneurysms, exudates, hemorrhages, cotton wool spots, or neovascularization) are visible in the image to justify this grade.
+
 Respond ONLY with valid JSON in this exact format without any markdown formatting:
 {
+  "is_valid_fundus": true,
   "grade": 2,
-  "explanation": "I can observe..."
+  "explanation": "I can observe...",
+  "rejection_reason": null
 }`;
 
     const controller = new AbortController();
@@ -223,6 +230,14 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
 
   onStepUpdate(2); // Stage 2: Lesion & Dark Spot Quantification
   const geminiResult = await geminiPromise;
+
+  // Strict validation guard: Reject non-fundus images identified by Gemini Vision AI
+  if (geminiResult && geminiResult.is_valid_fundus === false) {
+    throw new Error(
+      geminiResult.rejection_reason || 
+      'Invalid image input: The uploaded file is not a retinal fundus photograph. Please upload an ophthalmic fundus scan showing the retina, optic disc, and blood vessels.'
+    );
+  }
 
   onStepUpdate(3); // Stage 3: Clinical Diagnostic Synthesis
   await new Promise(r => setTimeout(r, 600));

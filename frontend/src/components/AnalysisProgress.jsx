@@ -13,7 +13,10 @@ export default function AnalysisProgress({ currentStep, image }) {
     t('analyze.processing_step4'),
   ];
 
-  const progress = ((currentStep + 1) / steps.length) * 100;
+  // Strictly clamp progress between 15% and 100% to prevent overshoots (e.g. 125%)
+  const isComplete = currentStep >= steps.length - 1;
+  const safeStep = Math.min(Math.max(currentStep, 0), steps.length - 1);
+  const progress = isComplete ? 100 : Math.min(95, Math.max(15, Math.round(((safeStep + 1) / steps.length) * 100)));
 
   return (
     <div className="ap-root animate-fade-in">

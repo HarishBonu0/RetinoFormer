@@ -1,15 +1,17 @@
 import React, { useRef, useState, useCallback } from 'react';
-import { Upload, Camera, AlertCircle } from 'lucide-react';
+import { Upload, Camera, AlertCircle, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { validateFundusImage } from '../utils/imageValidator';
 
-const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
-const MAX_SIZE = 10 * 1024 * 1024;
+const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_SIZE = 15 * 1024 * 1024;
 
 export default function UploadZone({ onImageSelect }) {
   const { t } = useLanguage();
   const inputRef = useRef(null);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState(null);
+  const [isValidating, setIsValidating] = useState(false);
 
   const validateFile = useCallback((file) => {
     if (!ACCEPTED_TYPES.includes(file.type)) return t('analyze.validation_format');
@@ -21,13 +23,36 @@ export default function UploadZone({ onImageSelect }) {
     const err = validateFile(file);
     if (err) { setError(err); return; }
     setError(null);
+    setIsValidating(true);
+
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
-      img.onload = () => {
-        onImageSelect({ file, dataUrl: e.target.result, width: img.width, height: img.height });
+      img.onload = async () => {
+        try {
+          const val = await validateFundusImage(file, img);
+          if (!val.isValid) {
+            setError(val.message);
+            setIsValidating(false);
+            return;
+          }
+          setError(null);
+          setIsValidating(false);
+          onImageSelect({ file, dataUrl: e.target.result, width: img.width, height: img.height });
+        } catch (validationErr) {
+          setError('Validation error: ' + validationErr.message);
+          setIsValidating(false);
+        }
+      };
+      img.onerror = () => {
+        setError('Failed to decode image data. Please ensure it is a valid fundus image.');
+        setIsValidating(false);
       };
       img.src = e.target.result;
+    };
+    reader.onerror = () => {
+      setError('Could not read image file.');
+      setIsValidating(false);
     };
     reader.readAsDataURL(file);
   }, [validateFile, onImageSelect]);
@@ -88,11 +113,17 @@ export default function UploadZone({ onImageSelect }) {
 
       {error && (
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
-          color: 'var(--color-error)', fontSize: 'var(--text-sm)',
-          marginTop: 'var(--space-2)',
+          display: 'flex', alignItems: 'flex-start', gap: '8px',
+          background: 'rgba(239, 68, 68, 0.08)',
+          border: '1px solid rgba(239, 68, 68, 0.3)',
+          borderRadius: 'var(--radius-md)',
+          padding: '10px 14px',
+          color: '#DC2626', fontSize: '12px', lineHeight: 1.4,
+          marginTop: 'var(--space-3)',
+          maxWidth: '520px', textAlign: 'left'
         }}>
-          <AlertCircle size={14} /> {error}
+          <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px', color: '#DC2626' }} />
+          <span>{error}</span>
         </div>
       )}
     </div>

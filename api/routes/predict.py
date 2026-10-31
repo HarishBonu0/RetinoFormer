@@ -7,6 +7,7 @@ clinical predictions with Grad-CAM heatmaps.
 from fastapi import APIRouter, File, UploadFile, HTTPException
 from api.schemas import PredictionResponse
 from src.inference.predictor import RetinaFormerPredictor
+from src.data.validation import validate_fundus_image
 
 router = APIRouter()
 
@@ -42,7 +43,15 @@ async def predict_retina(file: UploadFile = File(...)):
     if len(contents) > 15 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Image file exceeds maximum 15MB limit.")
 
-    # 3. Run inference
+    # 3. Verify that image is a genuine retinal fundus photograph (reject human faces, animals, landscapes)
+    is_valid, validation_msg = validate_fundus_image(contents)
+    if not is_valid:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid image input: {validation_msg}"
+        )
+
+    # 4. Run inference
     try:
         predictor = get_predictor()
         result = predictor.predict(contents, generate_explanation=True)
