@@ -61,6 +61,7 @@ export default function EyeExplorerPage() {
   const [autoRotate, setAutoRotate] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(null);
   const [projectionLayer, setProjectionLayer] = useState(() => hasPatientScan ? 'scan' : 'textbook');
+  const isPatientActive = hasPatientScan && projectionLayer !== 'textbook' && !!state.result;
 
   // Patient Biomarker Telemetry
   const darkSpotsTotal = state.result?.dark_spots_total ?? 0;
