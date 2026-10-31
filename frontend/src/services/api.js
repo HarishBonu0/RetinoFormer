@@ -1,4 +1,6 @@
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
+  : '/api';
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY_VISION || import.meta.env.VITE_GEMINI_API_KEY;
 
 /**
