@@ -241,3 +241,4 @@ export async function updateUserProfile(userId, updates) {
   if (error) throw error;
   return data?.[0];
 }
+
