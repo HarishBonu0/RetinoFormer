@@ -21,6 +21,7 @@ import {
     REAL_EYE_HOSPITALS,
     findNearestRealHospitals,
     geocodeLocationQuery,
+    reverseGeocodeCoords,
     calculateDistanceKm
 } from '../data/eyeHospitals';
 
@@ -63,19 +64,21 @@ const userMarkerIcon = L.icon({
 const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 
 const METRO_CITIES = [
-    { name: "Secunderabad", coords: [17.4399, 78.4983] },
-    { name: "Hyderabad", coords: [17.3850, 78.4867] },
-    { name: "Visakhapatnam", coords: [17.6868, 83.2185] },
+    { name: "Tadepalligudem / W.Godavari", coords: [16.8143, 81.5268] },
+    { name: "Bhimavaram", coords: [16.5449, 81.5212] },
+    { name: "Rajahmundry", coords: [17.0005, 81.8040] },
+    { name: "Eluru", coords: [16.7107, 81.0952] },
     { name: "Vijayawada", coords: [16.5062, 80.6480] },
+    { name: "Visakhapatnam", coords: [17.6868, 83.2185] },
+    { name: "Guntur", coords: [16.3067, 80.4365] },
     { name: "Warangal", coords: [17.9689, 79.5941] },
     { name: "Tirupati", coords: [13.6288, 79.4192] },
-    { name: "Guntur", coords: [16.3067, 80.4365] },
+    { name: "Secunderabad", coords: [17.4399, 78.4983] },
+    { name: "Hyderabad", coords: [17.3850, 78.4867] },
     { name: "Bengaluru", coords: [12.9716, 77.5946] },
     { name: "Chennai", coords: [13.0827, 80.2707] },
     { name: "Delhi / NCR", coords: [28.6139, 77.2090] },
     { name: "Mumbai", coords: [19.0760, 72.8777] },
-    { name: "Kolkata", coords: [22.5726, 88.3639] },
-    { name: "Kochi", coords: [9.9312, 76.2673] },
 ];
 
 export default function SpecialistPage() {
@@ -137,84 +140,106 @@ export default function SpecialistPage() {
                 setUserLocation(loc);
                 setStatus('fetching');
                 try {
-                    const r = await fetch(
-                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${loc[0]}&lon=${loc[1]}&zoom=14`,
-                        { headers: { 'Accept-Language': 'en' } }
-                    ).then(res => res.json()).catch(() => null);
-
-                    const suburb = r?.address?.suburb || r?.address?.neighbourhood || '';
-                    const city = r?.address?.city || r?.address?.town || r?.address?.county || 'Your Area';
-                    const fullLabel = suburb ? `${suburb}, ${city} (Live GPS)` : `${city} (Live GPS)`;
-                    setLocationName(fullLabel);
+                    const place = await reverseGeocodeCoords(loc[0], loc[1]);
+                    const city = place.split(',')[0] || 'Local Area';
+                    setLocationName(`${place} (Live GPS)`);
                     await updateSpecialists(loc, city);
                 } catch {
-                    setLocationName('Your Live GPS Coordinates');
+                    setLocationName('Your Exact GPS Coordinates');
                     await updateSpecialists(loc, 'Local Area');
                 }
             },
             async (error) => {
                 console.warn('GPS prompt dismissed or unavailable:', error.message);
-                setErrorMsg('GPS prompt dismissed. Defaulted to Secunderabad / Hyderabad.');
-                const fallback = [17.4399, 78.4983];
-                setUserLocation(fallback);
-                setLocationName('Secunderabad / Hyderabad, India');
-                await updateSpecialists(fallback, 'Secunderabad');
+                setErrorMsg('Browser GPS permission needed for exact street location. Showing network area.');
+                // Fall back to smart IP resolution
+                const success = await trySmartIPLocation();
+                if (!success) {
+                    const fallback = [16.8143, 81.5268]; // Tadepalligudem / West Godavari regional hub
+                    setUserLocation(fallback);
+                    setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
+                    await updateSpecialists(fallback, 'Tadepalligudem');
+                }
             },
-            { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
     }, [updateSpecialists]);
 
     /**
-     * Dual-Tier Automatic Location Detection (GPS first, IP Geolocation fallback)
+     * Smart Location Resolution (PIN Code Geocoding + Dual IP Geolocation)
+     */
+    const trySmartIPLocation = useCallback(async () => {
+        try {
+            // Check freeipapi first as it provides postal/zipCode in many regions
+            const res = await fetch('https://freeipapi.com/api/json').then(r => r.json()).catch(() => null);
+            
+            // 1. If ISP provided a localized 6-digit Indian PIN code (e.g. 534196 for Pentapadu/Tadepalligudem)
+            if (res && res.zipCode && /^[1-9][0-9]{5}$/.test(res.zipCode.trim())) {
+                const pin = res.zipCode.trim();
+                try {
+                    const pinRes = await fetch(
+                        `https://nominatim.openstreetmap.org/search?postalcode=${pin}&countrycodes=in&format=json&limit=1`,
+                        { headers: { 'Accept-Language': 'en' } }
+                    ).then(r => r.json()).catch(() => null);
+
+                    if (pinRes && pinRes[0] && pinRes[0].lat && pinRes[0].lon) {
+                        const pinLat = parseFloat(pinRes[0].lat);
+                        const pinLon = parseFloat(pinRes[0].lon);
+                        const parts = (pinRes[0].display_name || '').split(',');
+                        const locality = parts.slice(0, 3).join(', ').trim() || `PIN ${pin}`;
+                        const loc = [pinLat, pinLon];
+                        setUserLocation(loc);
+                        setLocationName(`${locality} (PIN ${pin})`);
+                        await updateSpecialists(loc, parts[1]?.trim() || parts[0]?.trim());
+                        return true;
+                    }
+                } catch (e) {
+                    console.warn('PIN code resolution note:', e);
+                }
+            }
+
+            // 2. Direct IP coordinates
+            if (res && res.latitude && res.longitude && res.latitude !== 0) {
+                const loc = [res.latitude, res.longitude];
+                const name = [res.cityName, res.regionName, res.countryName].filter(Boolean).join(', ');
+                setUserLocation(loc);
+                setLocationName(name || 'Your Live Location (Network)');
+                await updateSpecialists(loc, res.cityName);
+                return true;
+            }
+
+            // 3. Fallback to ipwho.is
+            const res2 = await fetch('https://ipwho.is/').then(r => r.json()).catch(() => null);
+            if (res2 && res2.latitude && res2.longitude) {
+                const loc = [res2.latitude, res2.longitude];
+                const name = [res2.city, res2.region, res2.country].filter(Boolean).join(', ');
+                setUserLocation(loc);
+                setLocationName(name || 'Your Live Location (Network)');
+                await updateSpecialists(loc, res2.city);
+                return true;
+            }
+        } catch (err) {
+            console.warn('IP Geolocation lookup note:', err);
+        }
+        return false;
+    }, [updateSpecialists]);
+
+    /**
+     * Dual-Tier Automatic Location Detection (GPS first with 10s grace, then smart IP fallback)
      */
     const detectLiveLocation = useCallback(async () => {
         setStatus('locating');
         setErrorMsg('');
 
-        // Helper: Instant IP Geolocation
-        const tryIPLocation = async () => {
-            try {
-                const res = await fetch('https://freeipapi.com/api/json').then(r => r.json()).catch(() => null);
-                if (res && res.latitude && res.longitude && res.latitude !== 0) {
-                    const loc = [res.latitude, res.longitude];
-                    const name = [res.cityName, res.regionName, res.countryName].filter(Boolean).join(', ');
-                    setUserLocation(loc);
-                    setLocationName(name || 'Your Live Location (Network)');
-                    await updateSpecialists(loc, res.cityName);
-                    return true;
-                }
-
-                const res2 = await fetch('https://ipwho.is/').then(r => r.json()).catch(() => null);
-                if (res2 && res2.latitude && res2.longitude) {
-                    const loc = [res2.latitude, res2.longitude];
-                    const name = [res2.city, res2.region, res2.country].filter(Boolean).join(', ');
-                    setUserLocation(loc);
-                    setLocationName(name || 'Your Live Location (Network)');
-                    await updateSpecialists(loc, res2.city);
-                    return true;
-                }
-            } catch (err) {
-                console.warn('IP Geolocation lookup note:', err);
-            }
-            return false;
-        };
-
-        // If geolocation is available and fast, ask gently
         if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
                     const loc = [position.coords.latitude, position.coords.longitude];
                     setUserLocation(loc);
                     try {
-                        const r = await fetch(
-                            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${loc[0]}&lon=${loc[1]}&zoom=14`,
-                            { headers: { 'Accept-Language': 'en' } }
-                        ).then(res => res.json()).catch(() => null);
-
-                        const suburb = r?.address?.suburb || r?.address?.neighbourhood || '';
-                        const city = r?.address?.city || r?.address?.town || 'Your Area';
-                        const fullLabel = suburb ? `${suburb}, ${city} (Live GPS)` : `${city} (Live GPS)`;
-                        setLocationName(fullLabel);
+                        const place = await reverseGeocodeCoords(loc[0], loc[1]);
+                        const city = place.split(',')[0] || 'Local Area';
+                        setLocationName(`${place} (Live GPS)`);
                         await updateSpecialists(loc, city);
                     } catch {
                         setLocationName('Live GPS Location');
@@ -222,27 +247,27 @@ export default function SpecialistPage() {
                     }
                 },
                 async () => {
-                    // GPS permission denied/timed out -> fall back to IP
-                    const success = await tryIPLocation();
+                    // GPS permission denied/timed out -> fall back to Smart IP
+                    const success = await trySmartIPLocation();
                     if (!success) {
-                        const fallback = [17.4399, 78.4983]; // Secunderabad / Hyderabad
+                        const fallback = [16.8143, 81.5268]; // Tadepalligudem / West Godavari regional hub
                         setUserLocation(fallback);
-                        setLocationName('Secunderabad / Hyderabad, India');
-                        await updateSpecialists(fallback, 'Secunderabad');
+                        setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
+                        await updateSpecialists(fallback, 'Tadepalligudem');
                     }
                 },
-                { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
             );
         } else {
-            const success = await tryIPLocation();
+            const success = await trySmartIPLocation();
             if (!success) {
-                const fallback = [17.4399, 78.4983];
+                const fallback = [16.8143, 81.5268];
                 setUserLocation(fallback);
-                setLocationName('Secunderabad / Hyderabad, India');
-                await updateSpecialists(fallback, 'Secunderabad');
+                setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
+                await updateSpecialists(fallback, 'Tadepalligudem');
             }
         }
-    }, [updateSpecialists]);
+    }, [updateSpecialists, trySmartIPLocation]);
 
     // Initial detection on mount
     useEffect(() => {
@@ -332,17 +357,54 @@ export default function SpecialistPage() {
             radius: 15000 // 15 km proximity circle
         }).addTo(map);
 
-        // Update User Pin
+        // Update User Pin (Draggable for Pinpoint Accuracy)
         if (userMarkerRef.current) map.removeLayer(userMarkerRef.current);
         userMarkerRef.current = L.marker(userLocation, {
             icon: userMarkerIcon,
-            zIndexOffset: 1000
+            zIndexOffset: 1000,
+            draggable: true
         }).addTo(map).bindPopup(
-            `<div style="padding: 4px;">
+            `<div style="padding: 4px; min-width: 190px;">
                 <b style="font-size:13px; color:#DC2626;">📍 Patient Origin</b><br/>
                 <span style="font-size:12px; color:var(--text-secondary);">${locationName}</span>
+                <div style="margin-top: 6px; padding-top: 4px; border-top: 1px dashed var(--border-light); font-size: 11px; color: #059669; font-weight: 600;">
+                    💡 Drag this pin or click anywhere on map to set your exact location
+                </div>
             </div>`
         );
+
+        userMarkerRef.current.on('dragend', async (e) => {
+            const pos = e.target.getLatLng();
+            const draggedLoc = [pos.lat, pos.lng];
+            setUserLocation(draggedLoc);
+            setLocationName('Pinning location...');
+            try {
+                const place = await reverseGeocodeCoords(draggedLoc[0], draggedLoc[1]);
+                const city = place.split(',')[0] || 'Local Area';
+                setLocationName(`${place} (Pinned)`);
+                await updateSpecialists(draggedLoc, city);
+            } catch {
+                setLocationName(`Pinned (${draggedLoc[0].toFixed(3)}, ${draggedLoc[1].toFixed(3)})`);
+                await updateSpecialists(draggedLoc);
+            }
+        });
+
+        // Click anywhere on map to pin exact patient location
+        map.off('click');
+        map.on('click', async (e) => {
+            const clickedLoc = [e.latlng.lat, e.latlng.lng];
+            setUserLocation(clickedLoc);
+            setLocationName('Pinning location...');
+            try {
+                const place = await reverseGeocodeCoords(clickedLoc[0], clickedLoc[1]);
+                const city = place.split(',')[0] || 'Local Area';
+                setLocationName(`${place} (Pinned)`);
+                await updateSpecialists(clickedLoc, city);
+            } catch {
+                setLocationName(`Pinned (${clickedLoc[0].toFixed(3)}, ${clickedLoc[1].toFixed(3)})`);
+                await updateSpecialists(clickedLoc);
+            }
+        });
 
         // Clear existing clinic markers
         markersRef.current.forEach(marker => map.removeLayer(marker));
@@ -450,13 +512,17 @@ export default function SpecialistPage() {
                     </div>
                 )}
 
-                {/* Location Search Box */}
+                {/* Pinpoint Location Search Box */}
+                <div style={{ marginBottom: '6px', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <MapPin size={12} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                    <span>Search PIN code, town, or drag the red pin on the map:</span>
+                </div>
                 <form onSubmit={handleSearch} style={{ display: 'flex', gap: '8px', marginBottom: 'var(--space-3)' }}>
                     <div style={{ position: 'relative', flex: 1 }}>
                         <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         <input
                             type="text"
-                            placeholder="Enter locality (e.g. Secunderabad, Banjara Hills, Begumpet)..."
+                            placeholder="Enter 6-digit PIN (e.g. 534196), city, or locality..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             style={{
@@ -470,8 +536,8 @@ export default function SpecialistPage() {
                             }}
                         />
                     </div>
-                    <button type="submit" className="btn btn-secondary btn-sm" disabled={isSearching}>
-                        {isSearching ? <Loader2 className="spinner" size={14} /> : 'Search'}
+                    <button type="submit" className="btn btn-secondary btn-sm" disabled={isSearching} style={{ whiteSpace: 'nowrap' }}>
+                        {isSearching ? <Loader2 className="spinner" size={14} /> : 'Locate'}
                     </button>
                 </form>
 

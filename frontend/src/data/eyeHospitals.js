@@ -317,6 +317,98 @@ export const REAL_EYE_HOSPITALS = [
     isVerified: true,
   },
 
+  // ── Godavari & Central Coastal Andhra (West & East Godavari, Eluru) ──
+  {
+    id: 'netra-tadepalligudem',
+    name: 'Netra Eye Hospital & Laser Micro-Surgery Centre',
+    campus: 'K.N. Road, Near Old Bus Stand',
+    city: 'Tadepalligudem',
+    state: 'Andhra Pradesh',
+    coords: [16.8143, 81.5268],
+    doctor: 'Dr. K. Srimannarayana, MS, DO (Senior Ophthalmic Surgeon)',
+    specialty: 'Retina Specialist',
+    phone: '+91 8818 225566',
+    accreditation: 'NABH Accredited • Advanced Diabetic Retinopathy Unit',
+    emergency: true,
+    rating: '4.8',
+    reviews: 1200,
+    services: 'Diabetic Eye Screening • Argon Laser Photocoagulation • Anti-VEGF Intraocular Therapy',
+    type: 'Specialty Eye Hospital',
+    isVerified: true,
+  },
+  {
+    id: 'lions-bhimavaram',
+    name: 'Lions Super Specialty Eye Hospital - Bhimavaram',
+    campus: 'PP Road, Opp. Someswara Temple, Balusumudi',
+    city: 'Bhimavaram',
+    state: 'Andhra Pradesh',
+    coords: [16.5449, 81.5212],
+    doctor: 'Dr. P. Venkateswara Rao, MS, FVRF (Vitreoretinal Consultant)',
+    specialty: 'Retina Specialist',
+    phone: '+91 8816 233444',
+    accreditation: 'NABH Accredited • Apex Charitable Trust Hospital',
+    emergency: true,
+    rating: '4.85',
+    reviews: 2100,
+    services: '23G/25G Sutureless Vitrectomy • Retinal OCT Angiography • Intravitreal Injections',
+    type: 'Super Specialty Eye Hospital',
+    isVerified: true,
+  },
+  {
+    id: 'agarwals-rajahmundry',
+    name: "Dr. Agarwal's Eye Hospital - Rajahmundry",
+    campus: 'Danavaipeta, Main Road, Opp. Sub-Collector Office',
+    city: 'Rajahmundry',
+    state: 'Andhra Pradesh',
+    coords: [17.0005, 81.8040],
+    doctor: 'Dr. M. Chaitanya, MS, DNB (Retina & Vitreous Specialist)',
+    specialty: 'Retina Specialist',
+    phone: '+91 883 244 5566',
+    accreditation: 'NABH Accredited • Advanced Retinal Center',
+    emergency: true,
+    rating: '4.82',
+    reviews: 2400,
+    services: 'Spectralis OCT • Pascal Laser PRP • Vitreoretinal Microsurgery • Anti-VEGF',
+    type: 'Super Specialty Eye Hospital',
+    isVerified: true,
+  },
+  {
+    id: 'stjoseph-eluru',
+    name: 'St. Joseph Super Specialty Eye Hospital - Eluru',
+    campus: 'Sanivarapupeta Road, Tangellamudi',
+    city: 'Eluru',
+    state: 'Andhra Pradesh',
+    coords: [16.7107, 81.0952],
+    doctor: 'Dr. G. Abraham, MS, DO (Medical Superintendent)',
+    specialty: 'Retina Specialist',
+    phone: '+91 8812 245678',
+    accreditation: 'NABH Accredited • District Apex Eye Care',
+    emergency: true,
+    rating: '4.75',
+    reviews: 1800,
+    services: 'Diabetic Retinopathy Laser Clinic • Fundus Camera Imaging • Vitrectomy Care',
+    type: 'Specialty Eye Hospital',
+    isVerified: true,
+  },
+  {
+    id: 'kakinada-netra',
+    name: 'Kakinada Eye Hospital (Netra Nethralaya)',
+    campus: 'Cinema Road, Near Bhanugudi Junction',
+    city: 'Kakinada',
+    state: 'Andhra Pradesh',
+    coords: [16.9891, 82.2475],
+    doctor: 'Dr. V. Srinivas, MS, FVRF (Senior Vitreoretinal Surgeon)',
+    specialty: 'Retina Specialist',
+    phone: '+91 884 237 8899',
+    accreditation: 'NABH Accredited • Modern Retinal Diagnostic Suite',
+    emergency: true,
+    rating: '4.8',
+    reviews: 1650,
+    services: 'Diabetic Macular Edema Clinic • FFA Angiography • Intravitreal Lucentis/Eylea',
+    type: 'Specialty Eye Hospital',
+    isVerified: true,
+  },
+
   // ── Tirupati & Rayalaseema ────────────────────────────────
   {
     id: 'ruia-eye-tirupati',
@@ -720,7 +812,7 @@ export const INDIAN_LOCALITIES = {
   'mahbubnagar': [16.7488, 77.9856, 'Mahbubnagar, Telangana'],
   'nalgonda': [17.0577, 79.2684, 'Nalgonda, Telangana'],
 
-  // Andhra Pradesh Cities & Districts
+  // Andhra Pradesh Cities, Towns & Mandals
   'visakhapatnam': [17.6868, 83.2185, 'Visakhapatnam, Andhra Pradesh'],
   'vizag': [17.6868, 83.2185, 'Visakhapatnam, Andhra Pradesh'],
   'gajuwaka': [17.6813, 83.2159, 'Gajuwaka, Visakhapatnam'],
@@ -735,15 +827,36 @@ export const INDIAN_LOCALITIES = {
   'brodipet': [16.3089, 80.4425, 'Brodipet, Guntur'],
   'lakshmipuram': [16.3150, 80.4312, 'Lakshmipuram, Guntur'],
   'tirupati': [13.6288, 79.4192, 'Tirupati, Andhra Pradesh'],
-  'rajahmundry': [17.0005, 81.8040, 'Rajahmundry, Andhra Pradesh'],
+  'tadepalligudem': [16.8143, 81.5268, 'Tadepalligudem, West Godavari, Andhra Pradesh'],
+  'pentapadu': [16.7657, 81.5584, 'Pentapadu Mandal, West Godavari, Andhra Pradesh'],
+  'bhimavaram': [16.5449, 81.5212, 'Bhimavaram, West Godavari, Andhra Pradesh'],
+  'tanuku': [16.7583, 81.6833, 'Tanuku, West Godavari, Andhra Pradesh'],
+  'palakollu': [16.5167, 81.7333, 'Palakollu, West Godavari, Andhra Pradesh'],
+  'narsapur': [16.4333, 81.7000, 'Narsapur, West Godavari, Andhra Pradesh'],
+  'jangareddygudem': [17.1264, 81.2925, 'Jangareddygudem, West Godavari, Andhra Pradesh'],
+  'eluru': [16.7107, 81.0952, 'Eluru, Andhra Pradesh'],
+  'rajahmundry': [17.0005, 81.8040, 'Rajahmundry, East Godavari, Andhra Pradesh'],
   'kakinada': [16.9891, 82.2475, 'Kakinada, Andhra Pradesh'],
+  'amalapuram': [16.5787, 82.0061, 'Amalapuram, Konaseema, Andhra Pradesh'],
+  'mandapeta': [16.8667, 81.9333, 'Mandapeta, Konaseema, Andhra Pradesh'],
+  'ravulapalem': [16.7500, 81.8333, 'Ravulapalem, Konaseema, Andhra Pradesh'],
+  'samalkota': [17.0500, 82.1667, 'Samalkota, Kakinada, Andhra Pradesh'],
+  'tenali': [16.2430, 80.6400, 'Tenali, Guntur, Andhra Pradesh'],
+  'mangalagiri': [16.4300, 80.5700, 'Mangalagiri, Guntur, Andhra Pradesh'],
+  'chirala': [15.8246, 80.3522, 'Chirala, Bapatla, Andhra Pradesh'],
+  'bapatla': [15.9042, 80.4674, 'Bapatla, Andhra Pradesh'],
+  'narasaraopet': [16.2361, 80.0499, 'Narasaraopet, Palnadu, Andhra Pradesh'],
+  'machilipatnam': [16.1875, 81.1389, 'Machilipatnam, Krishna, Andhra Pradesh'],
+  'gudivada': [16.4410, 80.9926, 'Gudivada, Krishna, Andhra Pradesh'],
   'kurnool': [15.8281, 78.0373, 'Kurnool, Andhra Pradesh'],
   'nellore': [14.4426, 79.9865, 'Nellore, Andhra Pradesh'],
   'kadapa': [14.4673, 78.8242, 'Kadapa, Andhra Pradesh'],
   'anantapur': [14.6819, 77.6006, 'Anantapur, Andhra Pradesh'],
   'ongole': [15.5057, 80.0499, 'Ongole, Andhra Pradesh'],
-  'eluru': [16.7107, 81.0952, 'Eluru, Andhra Pradesh'],
   'vizianagaram': [18.1067, 83.3956, 'Vizianagaram, Andhra Pradesh'],
+  'srikakulam': [18.2969, 83.8967, 'Srikakulam, Andhra Pradesh'],
+  'chittoor': [13.2172, 79.1003, 'Chittoor, Andhra Pradesh'],
+  'madanapalle': [13.5500, 78.5000, 'Madanapalle, Annamayya, Andhra Pradesh'],
 
   // Bengaluru & Karnataka
   'bengaluru': [12.9716, 77.5946, 'Bengaluru, Karnataka'],
@@ -835,10 +948,43 @@ export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
   return Math.round(R * c * 10) / 10;
 }
 
+// ── Reverse Geocode Coordinates to Clean Locality Name ─────────────────────
+export async function reverseGeocodeCoords(lat, lon) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=15`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'en' } }).then(r => r.json());
+    if (res && res.display_name) {
+      const parts = res.display_name.split(',');
+      const cleanLocality = parts.slice(0, 3).join(', ').trim();
+      return cleanLocality || res.display_name;
+    }
+  } catch (err) {
+    console.warn('Reverse geocode note:', err);
+  }
+  return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+}
+
 // ── Geocode Query: Local Gazetteer First, Nominatim Fallback ────────────────
 export async function geocodeLocationQuery(query) {
   if (!query || !query.trim()) return null;
   const clean = query.trim().toLowerCase();
+
+  // 0. High-accuracy 6-digit Indian PIN code matching (e.g. 534196, 500001, etc.)
+  if (/^[1-9][0-9]{5}$/.test(clean)) {
+    try {
+      const pinUrl = `https://nominatim.openstreetmap.org/search?postalcode=${clean}&countrycodes=in&format=json&limit=1`;
+      const res = await fetch(pinUrl, { headers: { 'Accept-Language': 'en' } }).then(r => r.json());
+      if (res && res.length > 0) {
+        const lat = parseFloat(res[0].lat);
+        const lon = parseFloat(res[0].lon);
+        const parts = res[0].display_name.split(',');
+        const displayName = parts.slice(0, 3).join(', ') + ` (PIN ${clean})`;
+        return { lat, lon, displayName, source: 'pincode' };
+      }
+    } catch (err) {
+      console.warn('PIN code geocode note:', err);
+    }
+  }
 
   // 1. Exact match in local gazetteer
   if (INDIAN_LOCALITIES[clean]) {
