@@ -65,6 +65,11 @@ const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 const METRO_CITIES = [
     { name: "Secunderabad", coords: [17.4399, 78.4983] },
     { name: "Hyderabad", coords: [17.3850, 78.4867] },
+    { name: "Visakhapatnam", coords: [17.6868, 83.2185] },
+    { name: "Vijayawada", coords: [16.5062, 80.6480] },
+    { name: "Warangal", coords: [17.9689, 79.5941] },
+    { name: "Tirupati", coords: [13.6288, 79.4192] },
+    { name: "Guntur", coords: [16.3067, 80.4365] },
     { name: "Bengaluru", coords: [12.9716, 77.5946] },
     { name: "Chennai", coords: [13.0827, 80.2707] },
     { name: "Delhi / NCR", coords: [28.6139, 77.2090] },
@@ -85,7 +90,7 @@ export default function SpecialistPage() {
     const circleRef = useRef(null);
     const userMarkerRef = useRef(null);
     
-    const [selectedSpecialty, setSelectedSpecialty] = useState(patientGrade >= 2 ? 'Retina Specialist' : 'All');
+    const [selectedSpecialty, setSelectedSpecialty] = useState('All');
     const [doctors, setDoctors] = useState([]);
     const [userLocation, setUserLocation] = useState(null);
     const [locationName, setLocationName] = useState('Detecting live location...');
@@ -98,13 +103,14 @@ export default function SpecialistPage() {
     /**
      * Rank real, accredited eye institutes using exact Haversine distance from patient coordinates.
      */
-    const updateSpecialists = useCallback((loc, placeName = '') => {
+    const updateSpecialists = useCallback(async (loc, placeName = '') => {
+        if (!loc || !Array.isArray(loc) || loc.length < 2) return;
         setStatus('fetching');
         setErrorMsg('');
         try {
             // Find verified accredited hospitals ranked strictly by physical distance
-            const nearest = findNearestRealHospitals(loc[0], loc[1], 100, 6);
-            setDoctors(nearest);
+            const nearest = await findNearestRealHospitals(loc[0], loc[1], 100, 5, placeName);
+            setDoctors(Array.isArray(nearest) ? nearest : []);
             setStatus('ready');
         } catch (err) {
             console.error('Error finding nearest hospitals:', err);
@@ -140,19 +146,19 @@ export default function SpecialistPage() {
                     const city = r?.address?.city || r?.address?.town || r?.address?.county || 'Your Area';
                     const fullLabel = suburb ? `${suburb}, ${city} (Live GPS)` : `${city} (Live GPS)`;
                     setLocationName(fullLabel);
-                    updateSpecialists(loc, city);
+                    await updateSpecialists(loc, city);
                 } catch {
                     setLocationName('Your Live GPS Coordinates');
-                    updateSpecialists(loc, 'Local Area');
+                    await updateSpecialists(loc, 'Local Area');
                 }
             },
-            (error) => {
+            async (error) => {
                 console.warn('GPS prompt dismissed or unavailable:', error.message);
                 setErrorMsg('GPS prompt dismissed. Defaulted to Secunderabad / Hyderabad.');
                 const fallback = [17.4399, 78.4983];
                 setUserLocation(fallback);
                 setLocationName('Secunderabad / Hyderabad, India');
-                updateSpecialists(fallback, 'Secunderabad');
+                await updateSpecialists(fallback, 'Secunderabad');
             },
             { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
         );
@@ -174,7 +180,7 @@ export default function SpecialistPage() {
                     const name = [res.cityName, res.regionName, res.countryName].filter(Boolean).join(', ');
                     setUserLocation(loc);
                     setLocationName(name || 'Your Live Location (Network)');
-                    updateSpecialists(loc, res.cityName);
+                    await updateSpecialists(loc, res.cityName);
                     return true;
                 }
 
@@ -184,7 +190,7 @@ export default function SpecialistPage() {
                     const name = [res2.city, res2.region, res2.country].filter(Boolean).join(', ');
                     setUserLocation(loc);
                     setLocationName(name || 'Your Live Location (Network)');
-                    updateSpecialists(loc, res2.city);
+                    await updateSpecialists(loc, res2.city);
                     return true;
                 }
             } catch (err) {
@@ -209,10 +215,10 @@ export default function SpecialistPage() {
                         const city = r?.address?.city || r?.address?.town || 'Your Area';
                         const fullLabel = suburb ? `${suburb}, ${city} (Live GPS)` : `${city} (Live GPS)`;
                         setLocationName(fullLabel);
-                        updateSpecialists(loc, city);
+                        await updateSpecialists(loc, city);
                     } catch {
                         setLocationName('Live GPS Location');
-                        updateSpecialists(loc, 'Live GPS');
+                        await updateSpecialists(loc, 'Live GPS');
                     }
                 },
                 async () => {
@@ -222,7 +228,7 @@ export default function SpecialistPage() {
                         const fallback = [17.4399, 78.4983]; // Secunderabad / Hyderabad
                         setUserLocation(fallback);
                         setLocationName('Secunderabad / Hyderabad, India');
-                        updateSpecialists(fallback, 'Secunderabad');
+                        await updateSpecialists(fallback, 'Secunderabad');
                     }
                 },
                 { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }
@@ -233,7 +239,7 @@ export default function SpecialistPage() {
                 const fallback = [17.4399, 78.4983];
                 setUserLocation(fallback);
                 setLocationName('Secunderabad / Hyderabad, India');
-                updateSpecialists(fallback, 'Secunderabad');
+                await updateSpecialists(fallback, 'Secunderabad');
             }
         }
     }, [updateSpecialists]);
@@ -261,7 +267,7 @@ export default function SpecialistPage() {
                 const loc = [result.lat, result.lon];
                 setUserLocation(loc);
                 setLocationName(result.displayName);
-                updateSpecialists(loc, searchQuery);
+                await updateSpecialists(loc, searchQuery);
             } else {
                 setErrorMsg(`No locations found for "${searchQuery}". Please search a major neighborhood or city name.`);
                 setStatus('ready');
@@ -276,7 +282,7 @@ export default function SpecialistPage() {
     };
 
     // Filter doctors by specialty
-    const filteredDoctors = doctors.filter(doc => {
+    const filteredDoctors = Array.isArray(doctors) ? doctors.filter(doc => {
         if (selectedSpecialty === 'All') return true;
         if (selectedSpecialty === '24/7 Emergency') return doc.emergency === true;
         if (selectedSpecialty === 'Retina Specialist') {
@@ -286,7 +292,7 @@ export default function SpecialistPage() {
             return doc.specialty?.toLowerCase().includes('ophthalmolog') || doc.specialty?.toLowerCase().includes('retina');
         }
         return doc.specialty === selectedSpecialty || doc.specialty?.toLowerCase().includes(selectedSpecialty.toLowerCase());
-    });
+    }) : [];
 
     // ── Initialize & Update Leaflet Map ────────────────────────
     useEffect(() => {
@@ -310,9 +316,12 @@ export default function SpecialistPage() {
         }
 
         const map = mapInstance.current;
-        setTimeout(() => {
+        const resizeMap = () => {
             if (mapInstance.current) mapInstance.current.invalidateSize();
-        }, 150);
+        };
+        const t1 = setTimeout(resizeMap, 150);
+        const t2 = setTimeout(resizeMap, 450);
+        window.addEventListener('resize', resizeMap);
 
         // Update radius circle
         if (circleRef.current) map.removeLayer(circleRef.current);
@@ -369,7 +378,7 @@ export default function SpecialistPage() {
             markersRef.current.set(doc.id, marker);
         });
 
-        // Auto-fit bounds smoothly to show user and top 3 nearest hospitals
+        // Auto-fit bounds smoothly to show user and top nearest hospitals
         if (filteredDoctors.length > 0) {
             const boundsPoints = [userLocation, ...filteredDoctors.slice(0, 4).map(d => d.coords)];
             try {
@@ -379,6 +388,12 @@ export default function SpecialistPage() {
                 map.setView(userLocation, 12);
             }
         }
+
+        return () => {
+            clearTimeout(t1);
+            clearTimeout(t2);
+            window.removeEventListener('resize', resizeMap);
+        };
 
     }, [userLocation, locationName, selectedSpecialty, filteredDoctors]);
 
@@ -487,10 +502,10 @@ export default function SpecialistPage() {
                             key={city.name}
                             type="button"
                             className="btn btn-ghost btn-sm"
-                            onClick={() => {
+                            onClick={async () => {
                                 setUserLocation(city.coords);
                                 setLocationName(`${city.name}, India`);
-                                updateSpecialists(city.coords, city.name);
+                                await updateSpecialists(city.coords, city.name);
                             }}
                             style={{
                                 fontSize: '11px',
@@ -702,6 +717,22 @@ export default function SpecialistPage() {
                             </div>
                         );
                     })}
+
+                    {filteredDoctors.length === 0 && status === 'ready' && (
+                        <div style={{ textAlign: 'center', padding: '24px 14px', background: 'var(--surface-bg)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
+                            <p style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                                No facilities found under "{selectedSpecialty}".
+                            </p>
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => setSelectedSpecialty('All')}
+                                style={{ fontSize: '12px' }}
+                            >
+                                Show All Eye Hospitals
+                            </button>
+                        </div>
+                    )}
 
                     {/* Verified Institution Trust Footnote */}
                     <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(6, 214, 160, 0.05)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(6, 214, 160, 0.2)', fontSize: '10px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
