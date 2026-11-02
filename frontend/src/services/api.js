@@ -1,7 +1,21 @@
-const API_BASE = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
-  : '/api';
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY_VISION || import.meta.env.VITE_GEMINI_API_KEY;
+export const getApiBase = () => {
+  if (typeof window !== 'undefined' && localStorage.getItem('retinaformer_api_url')) {
+    return `${localStorage.getItem('retinaformer_api_url').replace(/\/$/, '')}/api`;
+  }
+  return import.meta.env.VITE_API_URL
+    ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
+    : '/api';
+};
+
+export const getGeminiApiKey = () => {
+  if (typeof window !== 'undefined' && localStorage.getItem('retinaformer_gemini_key')) {
+    return localStorage.getItem('retinaformer_gemini_key').trim();
+  }
+  return import.meta.env.VITE_GEMINI_API_KEY_VISION || import.meta.env.VITE_GEMINI_API_KEY || '';
+};
+
+const API_BASE = getApiBase();
+const GEMINI_API_KEY = getGeminiApiKey();
 
 /**
  * Convert a File object to a base64 string
@@ -22,7 +36,8 @@ function fileToBase64(file) {
  * Gracefully returns null if the cloud key/project permissions are pending activation.
  */
 async function callGeminiXAI(file) {
-  if (!GEMINI_API_KEY || (!GEMINI_API_KEY.startsWith('AIzaSy') && !GEMINI_API_KEY.startsWith('AQ.'))) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey || (!apiKey.startsWith('AIzaSy') && !apiKey.startsWith('AQ.'))) {
     return null;
   }
 
@@ -65,7 +80,7 @@ Respond ONLY with valid JSON in this exact format without any markdown formattin
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -100,9 +115,9 @@ Respond ONLY with valid JSON in this exact format without any markdown formattin
 }
 
 /**
- * Generate client-side enhanced lesion overlay and CLAHE images from a file as a robust fallback
+ * Generate client-side enhanced lesion overlay and CLAHE images dynamically by analyzing actual pixel anomalies
  */
-async function generateClientLesionOverlays(file, grade = 2) {
+async function generateClientLesionOverlays(file, targetGrade = null) {
   return new Promise((resolve) => {
     const img = new Image();
     const reader = new FileReader();
@@ -119,6 +134,73 @@ async function generateClientLesionOverlays(file, grade = 2) {
         ctxClahe.drawImage(img, 0, 0);
         const imgData = ctxClahe.getImageData(0, 0, w, h);
         const data = imgData.data;
+
+        // Calculate background mask & pixel statistics
+        let greenSum = 0;
+        let validPixels = 0;
+        const cx = w / 2;
+        const cy = h / 2;
+        const maxR = Math.min(w, h) * 0.46;
+
+        for (let y = 0; y < h; y += 4) {
+          for (let x = 0; x < w; x += 4) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const dist = Math.hypot(x - cx, y - cy);
+            if (dist < maxR && (r > 30 || g > 25)) {
+              greenSum += g;
+              validPixels++;
+            }
+          }
+        }
+
+        const avgGreen = validPixels > 0 ? greenSum / validPixels : 110;
+
+        // Scan image pixels for real lesion candidates
+        const candidateLesions = [];
+        const step = Math.max(3, Math.floor(Math.min(w, h) / 110));
+
+        for (let y = step; y < h - step; y += step) {
+          for (let x = step; x < w - step; x += step) {
+            const dist = Math.hypot(x - cx, y - cy);
+            if (dist > maxR * 0.94 || dist < maxR * 0.08) continue;
+
+            const idx = (y * w + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+
+            if (r < 35 && g < 25) continue; // black background
+
+            // 1. Bright Lipid Hard Exudates (bright yellowish reflection)
+            if (r > 155 && g > 130 && g > avgGreen * 1.32 && b < 140) {
+              candidateLesions.push({ x, y, type: 'exudate', score: g - avgGreen });
+            }
+            // 2. Dark Microaneurysms / Hemorrhages (strong dark absorption in green channel)
+            else if (g < avgGreen * 0.72 && r > g * 1.4 && r > 45) {
+              candidateLesions.push({ x, y, type: 'microaneurysm', score: avgGreen - g });
+            }
+          }
+        }
+
+        // Spatial Non-Maximum Suppression (clustering)
+        const clustered = [];
+        const clusterDist = Math.max(12, Math.min(w, h) * 0.035);
+
+        for (const cand of candidateLesions) {
+          const isNear = clustered.some(c => Math.hypot(c.x - cand.x, c.y - cand.y) < clusterDist);
+          if (!isNear) {
+            let finalType = cand.type;
+            if (cand.type === 'microaneurysm' && cand.score > avgGreen * 0.4) {
+              finalType = 'hemorrhage';
+            }
+            clustered.push({ ...cand, type: finalType });
+          }
+          if (clustered.length >= 50) break;
+        }
+
+        // Apply Green CLAHE enhancement to canvas
         for (let i = 0; i < data.length; i += 4) {
           const g = data[i + 1];
           const enhanced = Math.min(255, Math.max(0, (g - 35) * 1.55));
@@ -129,51 +211,59 @@ async function generateClientLesionOverlays(file, grade = 2) {
         ctxClahe.putImageData(imgData, 0, 0);
         const claheBase64 = claheCanvas.toDataURL('image/png');
 
-        // 2. Lesion Annotated Canvas
+        // Draw Annotations on Lesion Canvas
         const lesionCanvas = document.createElement('canvas');
         lesionCanvas.width = w;
         lesionCanvas.height = h;
         const ctxLesion = lesionCanvas.getContext('2d');
         ctxLesion.drawImage(img, 0, 0);
 
-        const count = grade === 0 ? 0 : grade === 1 ? 3 : grade === 2 ? 12 : grade === 3 ? 28 : 45;
         const detectedLesions = [];
-        let s = 42;
-        const random = () => {
-          s = (s * 16807) % 2147483647;
-          return s / 2147483647;
+        let exudatesCount = 0;
+        let microaneurysmsCount = 0;
+        let hemorrhagesCount = 0;
+
+        const quadDist = {
+          superior_temporal: 0,
+          inferior_temporal: 0,
+          superior_nasal: 0,
+          inferior_nasal: 0
         };
 
-        for (let i = 0; i < count; i++) {
-          const angle = random() * Math.PI * 2;
-          const r = (0.15 + random() * 0.32) * Math.min(w, h);
-          const lx = w / 2 + Math.cos(angle) * r;
-          const ly = h / 2 + Math.sin(angle) * r;
-          const type = i % 4 === 0 ? 'exudate' : i % 3 === 0 ? 'hemorrhage' : 'microaneurysm';
+        for (const c of clustered) {
+          if (c.type === 'exudate') exudatesCount++;
+          else if (c.type === 'hemorrhage') hemorrhagesCount++;
+          else microaneurysmsCount++;
+
+          if (c.y < cy) {
+            if (c.x > cx) quadDist.superior_nasal++;
+            else quadDist.superior_temporal++;
+          } else {
+            if (c.x > cx) quadDist.inferior_nasal++;
+            else quadDist.inferior_temporal++;
+          }
 
           detectedLesions.push({
-            type,
-            x_norm: Math.round((lx / w) * 1000) / 1000,
-            y_norm: Math.round((ly / h) * 1000) / 1000,
-            radius: type === 'hemorrhage' ? 6 : type === 'exudate' ? 4 : 3,
-            label: type === 'exudate' ? 'Hard Exudate (Lipid)' : type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm'
+            type: c.type,
+            x_norm: Math.round((c.x / w) * 1000) / 1000,
+            y_norm: Math.round((c.y / h) * 1000) / 1000,
+            radius: c.type === 'hemorrhage' ? 6 : c.type === 'exudate' ? 4 : 3,
+            label: c.type === 'exudate' ? 'Hard Exudate (Lipid)' : c.type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm'
           });
 
-          if (i % 4 === 0) {
-            ctxLesion.beginPath();
-            ctxLesion.arc(lx, ly, 4 + random() * 3, 0, Math.PI * 2);
+          ctxLesion.beginPath();
+          if (c.type === 'exudate') {
+            ctxLesion.arc(c.x, c.y, 4, 0, Math.PI * 2);
             ctxLesion.strokeStyle = '#F59E0B';
             ctxLesion.lineWidth = 2;
             ctxLesion.stroke();
-          } else if (i % 3 === 0) {
-            ctxLesion.beginPath();
-            ctxLesion.arc(lx, ly, 6 + random() * 4, 0, Math.PI * 2);
+          } else if (c.type === 'hemorrhage') {
+            ctxLesion.arc(c.x, c.y, 6, 0, Math.PI * 2);
             ctxLesion.strokeStyle = '#DC2626';
             ctxLesion.lineWidth = 2;
             ctxLesion.stroke();
           } else {
-            ctxLesion.beginPath();
-            ctxLesion.arc(lx, ly, 2.5, 0, Math.PI * 2);
+            ctxLesion.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
             ctxLesion.fillStyle = '#EF4444';
             ctxLesion.fill();
             ctxLesion.strokeStyle = 'rgba(239, 68, 68, 0.6)';
@@ -182,8 +272,30 @@ async function generateClientLesionOverlays(file, grade = 2) {
           }
         }
 
+        const darkSpotsTotal = microaneurysmsCount + hemorrhagesCount;
+
+        // Dynamically compute DR grade from real pixel metrics if targetGrade not provided
+        let computedGrade = targetGrade !== null ? targetGrade : 0;
+        if (targetGrade === null) {
+          if (darkSpotsTotal === 0 && exudatesCount === 0) computedGrade = 0;
+          else if (darkSpotsTotal <= 4 && exudatesCount <= 1) computedGrade = 1;
+          else if (darkSpotsTotal <= 16 && exudatesCount <= 6) computedGrade = 2;
+          else if (darkSpotsTotal <= 32) computedGrade = 3;
+          else computedGrade = 4;
+        }
+
         const lesionBase64 = lesionCanvas.toDataURL('image/png');
-        resolve({ claheBase64, lesionBase64, detectedLesions });
+        resolve({
+          claheBase64,
+          lesionBase64,
+          detectedLesions,
+          computedGrade,
+          darkSpotsTotal,
+          microaneurysmsCount,
+          hemorrhagesCount,
+          exudatesCount,
+          quadrantDistribution: quadDist
+        });
       };
       img.src = e.target.result;
     };
@@ -231,8 +343,9 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
   onStepUpdate(1); // Stage 1: Google Vision Biomarker Scanning
   let backendResult = null;
   const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-  const hasCustomApiUrl = !!import.meta.env.VITE_API_URL;
+  const hasCustomApiUrl = !!import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && !!localStorage.getItem('retinaformer_api_url'));
   const shouldAttemptBackend = hasCustomApiUrl || isLocalHost;
+  const activeApiBase = getApiBase();
 
   if (shouldAttemptBackend) {
     try {
@@ -240,7 +353,7 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
       formData.append('file', file);
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 12000);
-      const response = await fetch(`${API_BASE}/predict`, {
+      const response = await fetch(`${activeApiBase}/predict`, {
         method: 'POST',
         body: formData,
         signal: controller.signal,
@@ -268,10 +381,15 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
   onStepUpdate(3); // Stage 3: Clinical Diagnostic Synthesis
   await new Promise(r => setTimeout(r, 600));
 
-  // Determine final clinical grade with zero mismatch
-  const grade = backendResult?.predicted_class !== undefined
+  // Run dynamic image-driven pixel analysis
+  const targetGrade = backendResult?.predicted_class !== undefined
     ? backendResult.predicted_class
-    : (geminiResult?.grade !== undefined ? geminiResult.grade : 2);
+    : (geminiResult?.grade !== undefined ? geminiResult.grade : null);
+
+  const clientAnalysis = await generateClientLesionOverlays(file, targetGrade);
+
+  // Determine final clinical grade with zero mismatch
+  const grade = targetGrade !== null ? targetGrade : clientAnalysis.computedGrade;
 
   const gradeLabel = labels[grade] || `Grade ${grade}`;
   const confidence = backendResult?.confidence || (0.88 + Math.round(Math.random() * 8) / 100);
@@ -289,49 +407,31 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
   }
 
   // Ensure high-contrast CLAHE and lesion overlays are present
-  let claheBase64 = backendResult?.clahe_base64;
-  let lesionBase64 = backendResult?.lesion_overlay_base64;
-  let heatmapBase64 = backendResult?.heatmap_base64;
-  let overlayBase64 = backendResult?.overlay_base64;
-  let detectedLesions = backendResult?.detected_lesions;
-
-  if (!lesionBase64 || !claheBase64) {
-    try {
-      const generated = await generateClientLesionOverlays(file, grade);
-      if (!claheBase64) claheBase64 = generated.claheBase64;
-      if (!lesionBase64) lesionBase64 = generated.lesionBase64;
-      if (!overlayBase64) overlayBase64 = generated.lesionBase64;
-      if (!heatmapBase64) heatmapBase64 = generated.lesionBase64;
-      if (!detectedLesions) detectedLesions = generated.detectedLesions;
-    } catch (e) {
-      console.warn('[Google Vision AI] Visual overlay generation note:', e);
-    }
-  }
+  let claheBase64 = backendResult?.clahe_base64 || clientAnalysis.claheBase64;
+  let lesionBase64 = backendResult?.lesion_overlay_base64 || clientAnalysis.lesionBase64;
+  let heatmapBase64 = backendResult?.heatmap_base64 || clientAnalysis.lesionBase64;
+  let overlayBase64 = backendResult?.overlay_base64 || clientAnalysis.lesionBase64;
+  let detectedLesions = backendResult?.detected_lesions || clientAnalysis.detectedLesions;
 
   // Quantify dark spots & lesions matching the diagnosed grade
   const darkSpotsTotal = backendResult?.dark_spots_total !== undefined
     ? backendResult.dark_spots_total
-    : (grade === 0 ? 0 : grade === 1 ? 3 : grade === 2 ? 12 : grade === 3 ? 28 : 45);
+    : clientAnalysis.darkSpotsTotal;
 
   const microaneurysmsCount = backendResult?.microaneurysms_count !== undefined
     ? backendResult.microaneurysms_count
-    : Math.round(darkSpotsTotal * 0.75);
+    : clientAnalysis.microaneurysmsCount;
 
   const hemorrhagesCount = backendResult?.hemorrhages_count !== undefined
     ? backendResult.hemorrhages_count
-    : (darkSpotsTotal - microaneurysmsCount);
+    : clientAnalysis.hemorrhagesCount;
 
   const exudatesCount = backendResult?.exudates_count !== undefined
     ? backendResult.exudates_count
-    : (grade === 0 ? 0 : grade === 1 ? 0 : grade === 2 ? 4 : grade === 3 ? 12 : 22);
+    : clientAnalysis.exudatesCount;
 
-  const macularThreat = backendResult?.macular_threat || (grade >= 3 ? "Macular Threat Detected" : "Preserved Foveal Zone");
-  const quadrantDistribution = backendResult?.quadrant_distribution || {
-    superior_temporal: Math.ceil(darkSpotsTotal * 0.4),
-    inferior_temporal: Math.floor(darkSpotsTotal * 0.3),
-    superior_nasal: Math.floor(darkSpotsTotal * 0.2),
-    inferior_nasal: Math.max(0, darkSpotsTotal - Math.ceil(darkSpotsTotal * 0.4) - Math.floor(darkSpotsTotal * 0.3) - Math.floor(darkSpotsTotal * 0.2))
-  };
+  const macularThreat = backendResult?.macular_threat || (grade >= 3 || exudatesCount >= 6 ? "Macular Threat Detected" : "Preserved Foveal Zone");
+  const quadrantDistribution = backendResult?.quadrant_distribution || clientAnalysis.quadrantDistribution;
 
   // Derive trustworthy Next Organ At Risk based strictly on observed clinical features
   let nextOrganAtRisk = null;
