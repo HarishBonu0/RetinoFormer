@@ -65,61 +65,78 @@ export default function BodyExplorerPage() {
       };
     }
 
-    // 2. Multi-feature clinical calculation
+    // 2. Multi-feature clinical calculation (Never defaulting to only kidneys)
     const quads = state.result?.quadrant_distribution || {};
+    const st = quads.superior_temporal || 0;
+    const it = quads.inferior_temporal || 0;
+    const sn = quads.superior_nasal || 0;
+    const in_q = quads.inferior_nasal || 0;
+    const superiorTotal = st + sn;
+    const inferiorTotal = it + in_q;
     const macularThreat = state.result?.macular_threat || '';
     const message = (state.result?.message || '').toLowerCase();
 
-    if (diagnosedGrade >= 4) {
+    if (diagnosedGrade === 0) {
+      return {
+        key: 'blood_vessels',
+        name: t('body_explorer.blood_vessels') || 'Systemic Endothelium (Blood Vessels)',
+        trigger: 'Grade 0: Preserved Retinal Architecture & Intact Blood-Retinal Barrier',
+        rationale: 'Retinal microvasculature shows healthy capillary caliber and zero pericyte loss, confirming baseline systemic endothelial integrity.',
+        riskLevel: 'Low / Preserved',
+        riskColor: '#10B981'
+      };
+    }
+
+    if (diagnosedGrade >= 4 || hemorrhagesCount >= 12 || darkSpotsTotal >= 30) {
       return {
         key: 'heart',
         name: t('body_explorer.heart') || 'Cardiovascular Network (Heart)',
-        trigger: `Proliferative Neovascularization & Diffuse Ischemia (Grade ${diagnosedGrade})`,
-        rationale: 'Severe retinal capillary occlusion and high VEGF release correlate with silent myocardial ischemia and coronary microvascular dysfunction.',
+        trigger: `Proliferative Pan-Retinal Ischemia (${hemorrhagesCount} hemorrhages, ${darkSpotsTotal} dark lesions)`,
+        rationale: 'Severe retinal capillary occlusion and elevated VEGF drive strongly correlate with silent myocardial ischemia, coronary microvascular dysfunction, and left ventricular strain.',
         riskLevel: 'Critical Risk',
         riskColor: '#EF4444'
       };
     }
 
-    if (message.includes('cotton wool') || message.includes('arteriol') || (quads.superior_temporal || 0) >= 8) {
+    if (message.includes('cotton wool') || message.includes('arteriol') || (st >= 5 && st >= it && exudatesCount < 6)) {
       return {
         key: 'brain',
         name: t('body_explorer.brain') || 'Cerebrovascular Network (Brain)',
-        trigger: `Temporal Arcade Arteriolar Narrowing (${quads.superior_temporal || 0} temporal lesions)`,
-        rationale: 'Retinal temporal arterioles share embryological and physiological homology with cerebral penetrating arteries, predicting elevated stroke and ischemic attack risk.',
+        trigger: `Temporal Arcade Arteriolar Ischemia (${st} lesions in ST quadrant)`,
+        rationale: 'Retinal temporal arterioles share embryological and physiological homology with deep penetrating cerebral arteries, predicting elevated silent lacunar stroke and cognitive decline risk.',
         riskLevel: 'High Risk',
         riskColor: '#818CF8'
       };
     }
 
-    if (exudatesCount >= 8 || macularThreat.includes('High Risk') || macularThreat.includes('Macular Threat')) {
+    if (exudatesCount >= 6 && (exudatesCount >= hemorrhagesCount || exudatesCount >= 8 || macularThreat.includes('High Risk'))) {
       return {
         key: 'kidneys',
         name: t('body_explorer.kidneys') || 'Renal Glomeruli (Kidneys)',
-        trigger: `${exudatesCount} Hard Exudates & Macular Barrier Leakage`,
-        rationale: 'Circinate lipid exudation reflects blood-retinal barrier breakdown, paralleling glomerular podocyte disruption and impending diabetic nephropathy.',
+        trigger: `${exudatesCount} Circinate Hard Exudates & Lipid Permeability`,
+        rationale: 'Heavy lipoprotein extravasation across damaged tight junctions directly mirrors glomerular podocyte effacement and impending diabetic nephropathy (albuminuria).',
         riskLevel: 'High Risk',
         riskColor: '#F59E0B'
       };
     }
 
-    if ((quads.inferior_temporal || 0) + (quads.inferior_nasal || 0) >= 8) {
+    if (inferiorTotal >= 6 && inferiorTotal > superiorTotal) {
       return {
         key: 'feet',
         name: t('body_explorer.feet') || 'Lower Extremities (Feet)',
-        trigger: `Dependent Inferior Quadrant Capillary Stasis (${(quads.inferior_temporal || 0) + (quads.inferior_nasal || 0)} inferior lesions)`,
-        rationale: 'Inferior retinal microvascular drop-out correlates with gravity-dependent hydrostatic capillary strain, indicating peripheral arterial disease and ulceration risk.',
+        trigger: `Dependent Inferior Quadrant Capillary Stasis (${inferiorTotal} inferior lesions)`,
+        rationale: 'Capillaries in the lower retinal hemisphere experience hydrostatic pressure fluctuations mirroring the gravity-dependent hydrostatic venous strain in pedal microvessels, indicating diabetic foot ulcer risk.',
         riskLevel: 'Moderate Risk',
         riskColor: '#34D399'
       };
     }
 
-    if (diagnosedGrade === 1 || darkSpotsTotal <= 4) {
+    if (diagnosedGrade === 1 || (darkSpotsTotal <= 8 && exudatesCount < 3)) {
       return {
         key: 'nerves',
         name: t('body_explorer.nerves') || 'Peripheral Neuropathy (Nerves)',
-        trigger: `${darkSpotsTotal} Early Microaneurysms with Preserved Fovea`,
-        rationale: 'Earliest focal retinal pericyte drop-out reflects polyol pathway hyperactivity, mirroring subclinical distal symmetrical polyneuropathy.',
+        trigger: `Early Focal Pericyte Loss (${darkSpotsTotal} microaneurysms, fovea preserved)`,
+        rationale: 'Earliest focal retinal pericyte dropout reflects initial aldose reductase/sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.',
         riskLevel: 'Moderate Risk',
         riskColor: '#00B4D8'
       };
@@ -128,7 +145,7 @@ export default function BodyExplorerPage() {
     return {
       key: 'blood_vessels',
       name: t('body_explorer.blood_vessels') || 'Systemic Endothelium (Blood Vessels)',
-      trigger: `Diffuse 4-Quadrant Microaneurysm Spread (${darkSpotsTotal} lesions)`,
+      trigger: `Balanced Multi-Quadrant Microaneurysm Spread (${darkSpotsTotal} total lesions)`,
       rationale: 'Multi-quadrant microvascular distribution demonstrates generalized endothelial nitric oxide depletion and systemic capillary hyperpermeability.',
       riskLevel: 'Moderate Risk',
       riskColor: '#D946EF'

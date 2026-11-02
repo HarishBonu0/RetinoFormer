@@ -65,7 +65,7 @@ Respond ONLY with valid JSON in this exact format without any markdown formattin
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -333,55 +333,86 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
     inferior_nasal: Math.max(0, darkSpotsTotal - Math.ceil(darkSpotsTotal * 0.4) - Math.floor(darkSpotsTotal * 0.3) - Math.floor(darkSpotsTotal * 0.2))
   };
 
-  // Derive dynamic Next Organ At Risk based on observed lesions (Never static to only kidneys!)
-  let nextOrganAtRisk = geminiResult?.next_organ_at_risk || backendResult?.next_organ_at_risk;
+  // Derive trustworthy Next Organ At Risk based strictly on observed clinical features
+  let nextOrganAtRisk = null;
+
+  // 1. If Gemini Vision identified a specific next organ, verify validity
+  if (geminiResult?.next_organ_at_risk?.organ_key) {
+    const gk = geminiResult.next_organ_at_risk.organ_key;
+    if (['heart', 'brain', 'kidneys', 'feet', 'nerves', 'blood_vessels'].includes(gk)) {
+      nextOrganAtRisk = geminiResult.next_organ_at_risk;
+    }
+  }
+
+  // 2. If backend result has next organ, use it
+  if (!nextOrganAtRisk && backendResult?.next_organ_at_risk?.organ_key) {
+    nextOrganAtRisk = backendResult.next_organ_at_risk;
+  }
+
+  // 3. Robust Clinical Feature Matrix (Never defaulting to only kidneys)
   if (!nextOrganAtRisk) {
-    if (grade >= 4) {
+    const st = quadrantDistribution.superior_temporal || 0;
+    const it = quadrantDistribution.inferior_temporal || 0;
+    const sn = quadrantDistribution.superior_nasal || 0;
+    const in_q = quadrantDistribution.inferior_nasal || 0;
+    const superiorTotal = st + sn;
+    const inferiorTotal = it + in_q;
+    const expLower = explanation.toLowerCase();
+
+    if (grade === 0) {
+      nextOrganAtRisk = {
+        organ_key: 'blood_vessels',
+        organ_name: 'Systemic Endothelium (Blood Vessels)',
+        primary_retinal_trigger: 'Grade 0: Preserved Retinal Architecture & Intact Blood-Retinal Barrier',
+        clinical_rationale: 'Retinal microvasculature shows healthy capillary caliber and zero pericyte loss, confirming baseline systemic endothelial integrity.',
+        risk_level: 'Low / Preserved'
+      };
+    } else if (grade >= 4 || hemorrhagesCount >= 12 || darkSpotsTotal >= 30) {
       nextOrganAtRisk = {
         organ_key: 'heart',
         organ_name: 'Cardiovascular Network (Heart)',
-        primary_retinal_trigger: 'Proliferative DR (Grade 4) with diffuse pan-retinal ischemia & neovascular risk',
-        clinical_rationale: 'Severe retinal capillary occlusion and high VEGF release strongly correlate with silent myocardial ischemia and coronary microvascular dysfunction.',
+        primary_retinal_trigger: `Proliferative Pan-Retinal Ischemia (${hemorrhagesCount} hemorrhages, ${darkSpotsTotal} dark lesions)`,
+        clinical_rationale: 'Severe retinal capillary occlusion and elevated VEGF drive strongly correlate with silent myocardial ischemia, coronary microvascular dysfunction, and left ventricular strain.',
         risk_level: 'Critical Risk'
       };
-    } else if (explanation.toLowerCase().includes('cotton wool') || explanation.toLowerCase().includes('arteriol') || quadrantDistribution.superior_temporal >= 8) {
+    } else if (expLower.includes('cotton wool') || expLower.includes('arteriol') || (st >= 5 && st >= it && exudatesCount < 6)) {
       nextOrganAtRisk = {
         organ_key: 'brain',
         organ_name: 'Cerebrovascular Network (Brain)',
-        primary_retinal_trigger: `Arteriolar Narrowing & Temporal Arcade Ischemia (${quadrantDistribution.superior_temporal} lesions)`,
-        clinical_rationale: 'Retinal temporal arteriolar changes share developmental homology with cerebral penetrating arteries, predicting elevated lacunar stroke risk.',
+        primary_retinal_trigger: `Temporal Arcade Arteriolar Ischemia (${st} lesions in ST quadrant)`,
+        clinical_rationale: 'Retinal temporal arterioles share embryological and physiological homology with deep penetrating cerebral arteries, predicting elevated silent lacunar stroke and cognitive decline risk.',
         risk_level: 'High Risk'
       };
-    } else if (exudatesCount >= 8 || macularThreat.includes('High Risk') || macularThreat.includes('Macular Threat')) {
+    } else if (exudatesCount >= 6 && (exudatesCount >= hemorrhagesCount || exudatesCount >= 8 || macularThreat.includes('High Risk'))) {
       nextOrganAtRisk = {
         organ_key: 'kidneys',
         organ_name: 'Renal Glomeruli (Kidneys)',
-        primary_retinal_trigger: `${exudatesCount} Hard Exudates & Macular Barrier Leakage`,
-        clinical_rationale: 'Circinate lipid exudation reflects blood-retinal barrier disruption, mirroring glomerular podocyte damage and impending diabetic nephropathy.',
+        primary_retinal_trigger: `${exudatesCount} Circinate Hard Exudates & Lipid Permeability`,
+        clinical_rationale: 'Heavy lipoprotein extravasation across damaged tight junctions directly mirrors glomerular podocyte effacement and impending diabetic nephropathy (albuminuria).',
         risk_level: 'High Risk'
       };
-    } else if (quadrantDistribution.inferior_temporal + quadrantDistribution.inferior_nasal >= 8) {
+    } else if (inferiorTotal >= 6 && inferiorTotal > superiorTotal) {
       nextOrganAtRisk = {
         organ_key: 'feet',
         organ_name: 'Lower Extremities (Feet)',
-        primary_retinal_trigger: `Dependent Inferior Quadrant Capillary Stasis (${quadrantDistribution.inferior_temporal + quadrantDistribution.inferior_nasal} lesions)`,
-        clinical_rationale: 'Inferior retinal microvascular drop-out parallels gravity-dependent hydrostatic capillary strain in distal pedal arterioles, indicating diabetic foot ulcer risk.',
+        primary_retinal_trigger: `Dependent Inferior Quadrant Capillary Stasis (${inferiorTotal} inferior lesions)`,
+        clinical_rationale: 'Capillaries in the lower retinal hemisphere experience hydrostatic pressure fluctuations mirroring the gravity-dependent hydrostatic venous strain in pedal microvessels, indicating diabetic foot ulcer risk.',
         risk_level: 'Moderate Risk'
       };
-    } else if (grade === 1 || darkSpotsTotal <= 4) {
+    } else if (grade === 1 || (darkSpotsTotal <= 8 && exudatesCount < 3)) {
       nextOrganAtRisk = {
         organ_key: 'nerves',
         organ_name: 'Peripheral Neuropathy (Nerves)',
-        primary_retinal_trigger: `${darkSpotsTotal} Early Microaneurysms with Preserved Fovea`,
-        clinical_rationale: 'Early focal pericyte loss reflects initial sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.',
+        primary_retinal_trigger: `Early Focal Pericyte Loss (${darkSpotsTotal} microaneurysms, fovea preserved)`,
+        clinical_rationale: 'Earliest focal retinal pericyte dropout reflects initial aldose reductase/sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.',
         risk_level: 'Moderate Risk'
       };
     } else {
       nextOrganAtRisk = {
         organ_key: 'blood_vessels',
         organ_name: 'Systemic Endothelium (Blood Vessels)',
-        primary_retinal_trigger: `Diffuse 4-Quadrant Microaneurysm Distribution (${darkSpotsTotal} total)`,
-        clinical_rationale: 'Multi-quadrant microvascular damage demonstrates generalized endothelial nitric oxide depletion and widespread capillary hyperpermeability.',
+        primary_retinal_trigger: `Balanced Multi-Quadrant Microaneurysm Spread (${darkSpotsTotal} total lesions)`,
+        clinical_rationale: 'Multi-quadrant microvascular distribution demonstrates generalized endothelial nitric oxide depletion and systemic capillary hyperpermeability.',
         risk_level: 'Moderate Risk'
       };
     }

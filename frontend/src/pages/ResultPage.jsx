@@ -79,12 +79,70 @@ export default function ResultPage() {
         rationale: result.next_organ_at_risk.clinical_rationale
       };
     }
-    if (grade >= 4) return { key: 'heart', name: 'Cardiovascular Network (Heart)' };
-    if (grade >= 3) return { key: 'brain', name: 'Cerebrovascular Network (Brain)' };
-    if (grade >= 2 || exudates >= 8) return { key: 'kidneys', name: 'Renal Glomeruli (Kidneys)' };
-    if (grade >= 1 || darkSpotsTotal > 0) return { key: 'nerves', name: 'Peripheral Neuropathy (Nerves)' };
-    return { key: 'blood_vessels', name: 'Systemic Microvasculature' };
-  }, [result.next_organ_at_risk, grade, darkSpotsTotal, exudates]);
+
+    const st = quadrants.superior_temporal || 0;
+    const it = quadrants.inferior_temporal || 0;
+    const sn = quadrants.superior_nasal || 0;
+    const in_q = quadrants.inferior_nasal || 0;
+    const superiorTotal = st + sn;
+    const inferiorTotal = it + in_q;
+    const message = (result.message || '').toLowerCase();
+
+    if (grade === 0) {
+      return {
+        key: 'blood_vessels',
+        name: 'Systemic Endothelium (Blood Vessels)',
+        trigger: 'Grade 0: Preserved Retinal Architecture & Intact Blood-Retinal Barrier',
+        rationale: 'Retinal microvasculature shows healthy capillary caliber and zero pericyte loss, confirming baseline systemic endothelial integrity.'
+      };
+    }
+    if (grade >= 4 || hemorrhages >= 12 || darkSpotsTotal >= 30) {
+      return {
+        key: 'heart',
+        name: 'Cardiovascular Network (Heart)',
+        trigger: `Proliferative Pan-Retinal Ischemia (${hemorrhages} hemorrhages, ${darkSpotsTotal} dark lesions)`,
+        rationale: 'Severe retinal capillary occlusion and elevated VEGF drive strongly correlate with silent myocardial ischemia, coronary microvascular dysfunction, and left ventricular strain.'
+      };
+    }
+    if (message.includes('cotton wool') || message.includes('arteriol') || (st >= 5 && st >= it && exudates < 6)) {
+      return {
+        key: 'brain',
+        name: 'Cerebrovascular Network (Brain)',
+        trigger: `Temporal Arcade Arteriolar Ischemia (${st} lesions in ST quadrant)`,
+        rationale: 'Retinal temporal arterioles share embryological and physiological homology with deep penetrating cerebral arteries, predicting elevated silent lacunar stroke and cognitive decline risk.'
+      };
+    }
+    if (exudates >= 6 && (exudates >= hemorrhages || exudates >= 8 || macularThreat.includes('High Risk'))) {
+      return {
+        key: 'kidneys',
+        name: 'Renal Glomeruli (Kidneys)',
+        trigger: `${exudates} Circinate Hard Exudates & Lipid Permeability`,
+        rationale: 'Heavy lipoprotein extravasation across damaged tight junctions directly mirrors glomerular podocyte effacement and impending diabetic nephropathy (albuminuria).'
+      };
+    }
+    if (inferiorTotal >= 6 && inferiorTotal > superiorTotal) {
+      return {
+        key: 'feet',
+        name: 'Lower Extremities (Feet)',
+        trigger: `Dependent Inferior Quadrant Capillary Stasis (${inferiorTotal} inferior lesions)`,
+        rationale: 'Capillaries in the lower retinal hemisphere experience hydrostatic pressure fluctuations mirroring the gravity-dependent hydrostatic venous strain in pedal microvessels, indicating diabetic foot ulcer risk.'
+      };
+    }
+    if (grade === 1 || (darkSpotsTotal <= 8 && exudates < 3)) {
+      return {
+        key: 'nerves',
+        name: 'Peripheral Neuropathy (Nerves)',
+        trigger: `Early Focal Pericyte Loss (${darkSpotsTotal} microaneurysms, fovea preserved)`,
+        rationale: 'Earliest focal retinal pericyte dropout reflects initial aldose reductase/sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.'
+      };
+    }
+    return {
+      key: 'blood_vessels',
+      name: 'Systemic Endothelium (Blood Vessels)',
+      trigger: `Balanced Multi-Quadrant Microaneurysm Spread (${darkSpotsTotal} total lesions)`,
+      rationale: 'Multi-quadrant microvascular distribution demonstrates generalized endothelial nitric oxide depletion and systemic capillary hyperpermeability.'
+    };
+  }, [result, grade, darkSpotsTotal, hemorrhages, exudates, quadrants, macularThreat]);
 
   const handleSaveToRecords = async () => {
     if (!isLoggedIn) {

@@ -154,7 +154,7 @@ def detect_retinal_biomarkers(img_rgb: np.ndarray) -> Dict[str, Any]:
     contours_bright, _ = cv2.findContours(bright_thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
     exudates = []
-    macula_threatened = False
+    foveal_exudates_count = 0
 
     for c in contours_bright:
         area = cv2.contourArea(c)
@@ -162,9 +162,12 @@ def detect_retinal_biomarkers(img_rgb: np.ndarray) -> Dict[str, Any]:
             (cx, cy), radius = cv2.minEnclosingCircle(c)
             cx, cy = int(cx), int(cy)
             dist_to_macula = np.hypot(cx - macula_center[0], cy - macula_center[1])
-            if dist_to_macula < macula_radius * 1.5:
-                macula_threatened = True
+            if dist_to_macula <= macula_radius:
+                foveal_exudates_count += 1
             exudates.append({"x": cx, "y": cy, "radius": int(radius), "area": int(area)})
+
+    # Clinically Significant Macular Edema (CSME) requires clustered lipid exudates inside the foveal zone
+    macula_threatened = (foveal_exudates_count >= 2) or (foveal_exudates_count >= 1 and len(exudates) >= 6)
 
     total_dark_spots = len(microaneurysms) + len(hemorrhages)
     total_exudates = len(exudates)

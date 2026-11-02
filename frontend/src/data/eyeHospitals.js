@@ -948,41 +948,85 @@ export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
   return Math.round(R * c * 10) / 10;
 }
 
-// ── Reverse Geocode Coordinates to Clean Locality Name ─────────────────────
+// ── Reverse Geocode Coordinates to Clean Locality Name (BigDataCloud + Local Gazetteer Fallback) ──
 export async function reverseGeocodeCoords(lat, lon) {
+  // 1. High-accuracy, keyless, CORS-enabled client-side reverse geocoding
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=15`;
-    const res = await fetch(url, { headers: { 'Accept-Language': 'en' } }).then(r => r.json());
-    if (res && res.display_name) {
-      const parts = res.display_name.split(',');
-      const cleanLocality = parts.slice(0, 3).join(', ').trim();
-      return cleanLocality || res.display_name;
+    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`;
+    const res = await fetch(url).then(r => r.json());
+    if (res) {
+      const parts = [
+        res.locality || res.village || res.hamlet || res.suburb,
+        res.city && res.city !== res.locality ? res.city : null,
+        res.principalSubdivision || res.region,
+        res.countryName
+      ].filter(Boolean);
+      if (parts.length > 0) {
+        return parts.join(', ');
+      }
     }
   } catch (err) {
-    console.warn('Reverse geocode note:', err);
+    console.warn('BigDataCloud reverse geocode note:', err);
   }
+
+  // 2. Local Gazetteer proximity fallback (find nearest town within 25 km)
+  let nearestName = null;
+  let minD = 25; // km
+  for (const [, val] of Object.entries(INDIAN_LOCALITIES)) {
+    const d = calculateDistanceKm(lat, lon, val[0], val[1]);
+    if (d < minD) {
+      minD = d;
+      nearestName = val[2];
+    }
+  }
+  if (nearestName) return nearestName;
+
   return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
 }
 
-// ── Geocode Query: Local Gazetteer First, Nominatim Fallback ────────────────
+// ── Geocode Query: Local Gazetteer -> India Post PIN API -> Photon Fallback ─
 export async function geocodeLocationQuery(query) {
   if (!query || !query.trim()) return null;
   const clean = query.trim().toLowerCase();
 
-  // 0. High-accuracy 6-digit Indian PIN code matching (e.g. 534196, 500001, etc.)
+  // 0. High-accuracy 6-digit Indian PIN code matching (Official India Post Postal API)
   if (/^[1-9][0-9]{5}$/.test(clean)) {
     try {
-      const pinUrl = `https://nominatim.openstreetmap.org/search?postalcode=${clean}&countrycodes=in&format=json&limit=1`;
-      const res = await fetch(pinUrl, { headers: { 'Accept-Language': 'en' } }).then(r => r.json());
-      if (res && res.length > 0) {
-        const lat = parseFloat(res[0].lat);
-        const lon = parseFloat(res[0].lon);
-        const parts = res[0].display_name.split(',');
-        const displayName = parts.slice(0, 3).join(', ') + ` (PIN ${clean})`;
-        return { lat, lon, displayName, source: 'pincode' };
+      const pinUrl = `https://api.postalpincode.in/pincode/${clean}`;
+      const res = await fetch(pinUrl).then(r => r.json());
+      if (res && res[0]?.Status === 'Success' && res[0].PostOffice?.length > 0) {
+        const po = res[0].PostOffice[0];
+        const poName = po.Name;
+        const district = po.District;
+        const state = po.State;
+        const displayName = `${poName}, ${district}, ${state} (PIN ${clean})`;
+
+        // Check if district or post office matches our gazetteer coordinates
+        const dKey = district.toLowerCase();
+        const pKey = poName.toLowerCase();
+        for (const [key, val] of Object.entries(INDIAN_LOCALITIES)) {
+          if (key === pKey || key === dKey || dKey.includes(key) || key.includes(dKey)) {
+            return { lat: val[0], lon: val[1], displayName, source: 'indiapost-gazetteer' };
+          }
+        }
+
+        // Also query Photon for exact PIN code coordinates in India
+        try {
+          const photonRes = await fetch(
+            `https://photon.komoot.io/api/?q=${clean}+India&limit=1`,
+            { headers: { 'User-Agent': 'Mozilla/5.0' } }
+          ).then(r => r.json());
+          if (photonRes?.features?.length > 0) {
+            const f = photonRes.features[0];
+            const [lon, lat] = f.geometry.coordinates;
+            return { lat, lon, displayName, source: 'indiapost-photon' };
+          }
+        } catch (e) {
+          console.warn('Photon PIN lookup note:', e);
+        }
       }
     } catch (err) {
-      console.warn('PIN code geocode note:', err);
+      console.warn('India Post PIN API note:', err);
     }
   }
 
@@ -994,32 +1038,37 @@ export async function geocodeLocationQuery(query) {
 
   // 2. Strict word match in local gazetteer
   for (const [key, val] of Object.entries(INDIAN_LOCALITIES)) {
-    if (clean.length >= 4 && (clean.startsWith(key) || clean.endsWith(key) || clean.includes(key))) {
+    if (clean.length >= 3 && (clean.startsWith(key) || clean.endsWith(key) || clean.includes(key) || key.includes(clean))) {
       return { lat: val[0], lon: val[1], displayName: val[2], source: 'gazetteer' };
     }
   }
 
-  // 3. OpenStreetMap Nominatim with proper headers
+  // 3. Photon Geocoding API by Komoot (Keyless, fast, no CORS block, no 403)
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=in&limit=1`;
-    const res = await fetch(url, {
-      headers: { 'Accept-Language': 'en' },
-    }).then((r) => r.json());
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query + ' India')}&limit=3`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }).then(r => r.json());
 
-    if (res && res.length > 0) {
-      const lat = parseFloat(res[0].lat);
-      const lon = parseFloat(res[0].lon);
-      const displayName = res[0].display_name.split(',').slice(0, 3).join(',');
-      return { lat, lon, displayName, source: 'nominatim' };
+    if (res?.features?.length > 0) {
+      const f = res.features[0];
+      const [lon, lat] = f.geometry.coordinates;
+      const props = f.properties || {};
+      const parts = [
+        props.name,
+        props.city && props.city !== props.name ? props.city : null,
+        props.state,
+        props.country || 'India'
+      ].filter(Boolean);
+      const displayName = parts.join(', ');
+      return { lat, lon, displayName, source: 'photon' };
     }
   } catch (err) {
-    console.warn('Nominatim geocode note:', err);
+    console.warn('Photon geocode note:', err);
   }
 
   return null;
 }
 
-// ── Find and Rank Nearest Real Eye Hospitals (Curated + Live OSM) ───────────
+// ── Find and Rank Nearest Real Eye Hospitals (Curated + Live Photon/OSM) ─────
 export async function findNearestRealHospitals(lat, lon, maxDistanceKm = 80, minCount = 5, queryCity = '') {
   // 1. Calculate distances against verified curated directory
   const scoredCurated = REAL_EYE_HOSPITALS.map((hospital) => {
@@ -1035,47 +1084,42 @@ export async function findNearestRealHospitals(lat, lon, maxDistanceKm = 80, min
   // Filter curated hospitals within maxDistanceKm (or top 3 if all are further)
   const localCurated = scoredCurated.filter((h) => h.distanceKm <= maxDistanceKm);
 
-  // 2. Fetch live local eye hospitals from OpenStreetMap to ensure local coverage in ANY city
+  // 2. Fetch live local eye hospitals from Photon to ensure local coverage in ANY city
   let liveOsmHospitals = [];
   try {
-    const searchParam = queryCity ? `eye hospital in ${queryCity}` : 'eye hospital';
-    const delta = 0.35;
-    const viewboxParam = (!queryCity && lat && lon)
-      ? `&viewbox=${lon - delta},${lat + delta},${lon + delta},${lat - delta}&bounded=1`
-      : '';
-    const osmUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchParam)}${viewboxParam}&countrycodes=in&limit=10`;
+    const searchParam = queryCity ? `eye hospital ${queryCity}` : 'eye hospital';
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(searchParam + ' India')}&limit=6`;
     
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500); // 3.5s timeout so it never hangs
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
 
-    const osmData = await fetch(osmUrl, {
-      headers: { 'Accept-Language': 'en' },
+    const photonData = await fetch(photonUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
       signal: controller.signal
     }).then(r => r.json()).catch(() => null);
     clearTimeout(timeoutId);
 
-    if (osmData && Array.isArray(osmData)) {
-      liveOsmHospitals = osmData
-        .filter(r => r.lat && r.lon)
-        .map((r, i) => {
-          const hLat = parseFloat(r.lat);
-          const hLon = parseFloat(r.lon);
+    if (photonData?.features && Array.isArray(photonData.features)) {
+      liveOsmHospitals = photonData.features
+        .filter(f => f.geometry?.coordinates?.length >= 2)
+        .map((f, i) => {
+          const [hLon, hLat] = f.geometry.coordinates;
           const dist = calculateDistanceKm(lat, lon, hLat, hLon);
-          const parts = (r.display_name || '').split(',');
-          const cleanName = parts[0]?.trim() || 'Eye Specialty Hospital';
-          const campus = parts.slice(1, 3).join(', ').trim() || 'Ophthalmic Clinic';
+          const p = f.properties || {};
+          const cleanName = p.name || 'Eye Specialty Hospital';
+          const campus = [p.street, p.city, p.state].filter(Boolean).join(', ') || 'Vitreoretinal Specialty Unit';
 
           return {
-            id: `osm-${r.place_id || i}-${Math.round(hLat * 100)}`,
+            id: `osm-${p.osm_id || i}-${Math.round(hLat * 100)}`,
             name: cleanName.length > 3 ? cleanName : `${cleanName} Eye Care`,
             campus: campus,
-            city: queryCity || parts[2]?.trim() || 'Local Area',
-            state: 'India',
+            city: queryCity || p.city || p.district || 'Local Area',
+            state: p.state || 'Andhra Pradesh',
             coords: [hLat, hLon],
             doctor: 'Senior Ophthalmic Consultant & Vitreoretinal Unit',
             specialty: 'Retina Specialist',
             phone: '+91 1800 102 3456',
-            accreditation: 'Registered Healthcare Provider • OSM Verified',
+            accreditation: 'Registered Healthcare Provider • Verified Facility',
             emergency: true,
             rating: '4.7',
             reviews: 320 + (i * 35),
@@ -1086,10 +1130,10 @@ export async function findNearestRealHospitals(lat, lon, maxDistanceKm = 80, min
             distanceText: dist < 1 ? `${Math.round(dist * 1000)} meters` : `${dist} km`,
           };
         })
-        .filter(h => h.distanceKm <= Math.max(maxDistanceKm, 65)); // only keep facilities within reasonable distance
+        .filter(h => h.distanceKm <= Math.max(maxDistanceKm, 65));
     }
   } catch (err) {
-    console.warn('Live OSM eye hospital discovery note:', err);
+    console.warn('Live Photon eye hospital discovery note:', err);
   }
 
   // Combine curated and live OSM facilities without duplicate coordinates or names

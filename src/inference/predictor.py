@@ -138,54 +138,74 @@ class RetinaFormerPredictor:
             f"IN: {biomarkers['quadrant_distribution']['inferior_nasal']}"
         )
 
-        # Determine Next Organ At Risk based on quantitative biomarkers
+        # Determine Next Organ At Risk based on rigorous quantitative biomarkers
         quads = biomarkers["quadrant_distribution"]
-        if predicted_class >= 4:
+        st = quads.get("superior_temporal", 0)
+        it = quads.get("inferior_temporal", 0)
+        sn = quads.get("superior_nasal", 0)
+        in_q = quads.get("inferior_nasal", 0)
+        superior_total = st + sn
+        inferior_total = it + in_q
+        exudates = biomarkers["exudates_count"]
+        hemorrhages = biomarkers["hemorrhages_count"]
+        dark_spots = biomarkers["dark_spots_total"]
+        mas = biomarkers["microaneurysms_count"]
+        exp_lower = detailed_explanation.lower()
+
+        if predicted_class == 0:
+            next_organ = {
+                "organ_key": "blood_vessels",
+                "organ_name": "Systemic Endothelium (Blood Vessels)",
+                "primary_retinal_trigger": "Grade 0: Preserved Retinal Architecture & Intact Blood-Retinal Barrier",
+                "clinical_rationale": "Retinal microvasculature shows healthy capillary caliber and zero pericyte loss, confirming baseline systemic endothelial integrity.",
+                "risk_level": "Low / Preserved"
+            }
+        elif predicted_class >= 4 or hemorrhages >= 12 or dark_spots >= 30:
             next_organ = {
                 "organ_key": "heart",
                 "organ_name": "Cardiovascular Network (Heart)",
-                "primary_retinal_trigger": f"Proliferative DR (Grade 4) with pan-retinal ischemia & neovascularization",
-                "clinical_rationale": "Severe retinal capillary occlusion and high VEGF release correlate with silent myocardial ischemia and coronary microvascular dysfunction.",
+                "primary_retinal_trigger": f"Proliferative Pan-Retinal Ischemia ({hemorrhages} hemorrhages, {dark_spots} dark lesions)",
+                "clinical_rationale": "Severe retinal capillary occlusion and elevated VEGF drive strongly correlate with silent myocardial ischemia, coronary microvascular dysfunction, and left ventricular strain.",
                 "risk_level": "Critical Risk"
             }
-        elif biomarkers["exudates_count"] >= 8 or "High Risk" in biomarkers["macular_threat"]:
-            next_organ = {
-                "organ_key": "kidneys",
-                "organ_name": "Renal Glomeruli (Kidneys)",
-                "primary_retinal_trigger": f"{biomarkers['exudates_count']} Hard Exudates & Macular Barrier Leakage",
-                "clinical_rationale": "Circinate lipid exudation reflects blood-retinal barrier disruption, mirroring glomerular podocyte damage and impending diabetic nephropathy.",
-                "risk_level": "High Risk"
-            }
-        elif quads["superior_temporal"] >= 10 or (quads["superior_temporal"] + quads["inferior_temporal"] >= 18):
+        elif "cotton wool" in exp_lower or "arteriol" in exp_lower or (st >= 5 and st >= it and exudates < 6):
             next_organ = {
                 "organ_key": "brain",
                 "organ_name": "Cerebrovascular Network (Brain)",
-                "primary_retinal_trigger": f"Temporal Arcade Microvascular Non-Perfusion ({quads['superior_temporal']} lesions)",
-                "clinical_rationale": "Retinal temporal arteriolar changes share developmental homology with cerebral penetrating arteries, predicting elevated lacunar stroke risk.",
+                "primary_retinal_trigger": f"Temporal Arcade Arteriolar Ischemia ({st} lesions in ST quadrant)",
+                "clinical_rationale": "Retinal temporal arterioles share embryological and physiological homology with deep penetrating cerebral arteries, predicting elevated silent lacunar stroke and cognitive decline risk.",
                 "risk_level": "High Risk"
             }
-        elif quads["inferior_temporal"] + quads["inferior_nasal"] >= 12:
+        elif exudates >= 6 and (exudates >= hemorrhages or exudates >= 8 or "High Risk" in biomarkers["macular_threat"]):
+            next_organ = {
+                "organ_key": "kidneys",
+                "organ_name": "Renal Glomeruli (Kidneys)",
+                "primary_retinal_trigger": f"{exudates} Circinate Hard Exudates & Lipid Permeability",
+                "clinical_rationale": "Heavy lipoprotein extravasation across damaged tight junctions directly mirrors glomerular podocyte effacement and impending diabetic nephropathy (albuminuria).",
+                "risk_level": "High Risk"
+            }
+        elif inferior_total >= 6 and inferior_total > superior_total:
             next_organ = {
                 "organ_key": "feet",
                 "organ_name": "Lower Extremities (Feet)",
-                "primary_retinal_trigger": f"Dependent Inferior Quadrant Capillary Stasis ({quads['inferior_temporal'] + quads['inferior_nasal']} lesions)",
-                "clinical_rationale": "Inferior retinal microvascular drop-out parallels gravity-dependent hydrostatic capillary strain in distal pedal arterioles, indicating diabetic foot ulcer risk.",
+                "primary_retinal_trigger": f"Dependent Inferior Quadrant Capillary Stasis ({inferior_total} inferior lesions)",
+                "clinical_rationale": "Capillaries in the lower retinal hemisphere experience hydrostatic pressure fluctuations mirroring the gravity-dependent hydrostatic venous strain in pedal microvessels, indicating diabetic foot ulcer risk.",
                 "risk_level": "Moderate Risk"
             }
-        elif predicted_class == 1 or biomarkers["dark_spots_total"] <= 6:
+        elif predicted_class == 1 or (dark_spots <= 8 and exudates < 3):
             next_organ = {
                 "organ_key": "nerves",
                 "organ_name": "Peripheral Neuropathy (Nerves)",
-                "primary_retinal_trigger": f"{biomarkers['dark_spots_total']} Early Microaneurysms with Preserved Fovea",
-                "clinical_rationale": "Early focal pericyte loss reflects initial sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.",
+                "primary_retinal_trigger": f"Early Focal Pericyte Loss ({dark_spots} microaneurysms, fovea preserved)",
+                "clinical_rationale": "Earliest focal retinal pericyte dropout reflects initial aldose reductase/sorbitol pathway hyperactivity, correlating with subclinical distal symmetrical polyneuropathy.",
                 "risk_level": "Moderate Risk"
             }
         else:
             next_organ = {
                 "organ_key": "blood_vessels",
                 "organ_name": "Systemic Endothelium (Blood Vessels)",
-                "primary_retinal_trigger": f"Diffuse 4-Quadrant Microaneurysm Distribution ({biomarkers['dark_spots_total']} total)",
-                "clinical_rationale": "Multi-quadrant microvascular damage demonstrates generalized endothelial nitric oxide depletion and widespread capillary hyperpermeability.",
+                "primary_retinal_trigger": f"Balanced Multi-Quadrant Microaneurysm Spread ({dark_spots} total lesions)",
+                "clinical_rationale": "Multi-quadrant microvascular distribution demonstrates generalized endothelial nitric oxide depletion and systemic capillary hyperpermeability.",
                 "risk_level": "Moderate Risk"
             }
 

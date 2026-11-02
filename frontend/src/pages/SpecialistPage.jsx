@@ -63,22 +63,26 @@ const userMarkerIcon = L.icon({
 
 const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 
-const METRO_CITIES = [
-    { name: "Tadepalligudem / W.Godavari", coords: [16.8143, 81.5268] },
-    { name: "Bhimavaram", coords: [16.5449, 81.5212] },
-    { name: "Rajahmundry", coords: [17.0005, 81.8040] },
-    { name: "Eluru", coords: [16.7107, 81.0952] },
-    { name: "Vijayawada", coords: [16.5062, 80.6480] },
-    { name: "Visakhapatnam", coords: [17.6868, 83.2185] },
-    { name: "Guntur", coords: [16.3067, 80.4365] },
-    { name: "Warangal", coords: [17.9689, 79.5941] },
-    { name: "Tirupati", coords: [13.6288, 79.4192] },
-    { name: "Secunderabad", coords: [17.4399, 78.4983] },
-    { name: "Hyderabad", coords: [17.3850, 78.4867] },
-    { name: "Bengaluru", coords: [12.9716, 77.5946] },
-    { name: "Chennai", coords: [13.0827, 80.2707] },
-    { name: "Delhi / NCR", coords: [28.6139, 77.2090] },
-    { name: "Mumbai", coords: [19.0760, 72.8777] },
+const SAVED_LOC_KEY = 'retinaformer_user_location';
+
+const REGIONAL_HUBS = [
+    { id: 'tadepalligudem', name: "Tadepalligudem / West Godavari", coords: [16.8143, 81.5268], group: "Godavari & Coastal AP" },
+    { id: 'bhimavaram', name: "Bhimavaram / West Godavari", coords: [16.5449, 81.5212], group: "Godavari & Coastal AP" },
+    { id: 'tanuku', name: "Tanuku / West Godavari", coords: [16.7583, 81.6833], group: "Godavari & Coastal AP" },
+    { id: 'eluru', name: "Eluru", coords: [16.7107, 81.0952], group: "Godavari & Coastal AP" },
+    { id: 'rajahmundry', name: "Rajahmundry / East Godavari", coords: [17.0005, 81.8040], group: "Godavari & Coastal AP" },
+    { id: 'kakinada', name: "Kakinada", coords: [16.9891, 82.2475], group: "Godavari & Coastal AP" },
+    { id: 'vijayawada', name: "Vijayawada / Krishna", coords: [16.5062, 80.6480], group: "Central Andhra" },
+    { id: 'guntur', name: "Guntur", coords: [16.3067, 80.4365], group: "Central Andhra" },
+    { id: 'visakhapatnam', name: "Visakhapatnam (Vizag)", coords: [17.6868, 83.2185], group: "North Coastal AP" },
+    { id: 'tirupati', name: "Tirupati", coords: [13.6288, 79.4192], group: "Rayalaseema" },
+    { id: 'hyderabad', name: "Hyderabad", coords: [17.3850, 78.4867], group: "Telangana" },
+    { id: 'secunderabad', name: "Secunderabad", coords: [17.4399, 78.4983], group: "Telangana" },
+    { id: 'warangal', name: "Warangal", coords: [17.9689, 79.5941], group: "Telangana" },
+    { id: 'bengaluru', name: "Bengaluru", coords: [12.9716, 77.5946], group: "National Metros" },
+    { id: 'chennai', name: "Chennai", coords: [13.0827, 80.2707], group: "National Metros" },
+    { id: 'delhi', name: "Delhi / NCR", coords: [28.6139, 77.2090], group: "National Metros" },
+    { id: 'mumbai', name: "Mumbai", coords: [19.0760, 72.8777], group: "National Metros" },
 ];
 
 export default function SpecialistPage() {
@@ -96,12 +100,21 @@ export default function SpecialistPage() {
     const [selectedSpecialty, setSelectedSpecialty] = useState('All');
     const [doctors, setDoctors] = useState([]);
     const [userLocation, setUserLocation] = useState(null);
-    const [locationName, setLocationName] = useState('Detecting live location...');
+    const [locationName, setLocationName] = useState('Detecting patient location...');
+    const [locationSource, setLocationSource] = useState('detecting'); // 'gps', 'manual', 'ip', 'saved'
     const [status, setStatus] = useState('locating'); // 'locating', 'fetching', 'ready', 'error'
     const [errorMsg, setErrorMsg] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
     const [activeHospitalId, setActiveHospitalId] = useState(null);
+
+    const saveLocation = useCallback((loc, name, source) => {
+        try {
+            localStorage.setItem(SAVED_LOC_KEY, JSON.stringify({ loc, name, source }));
+        } catch (e) {
+            console.warn('Could not save location to localStorage:', e);
+        }
+    }, []);
 
     /**
      * Rank real, accredited eye institutes using exact Haversine distance from patient coordinates.
@@ -111,7 +124,6 @@ export default function SpecialistPage() {
         setStatus('fetching');
         setErrorMsg('');
         try {
-            // Find verified accredited hospitals ranked strictly by physical distance
             const nearest = await findNearestRealHospitals(loc[0], loc[1], 100, 5, placeName);
             setDoctors(Array.isArray(nearest) ? nearest : []);
             setStatus('ready');
@@ -129,7 +141,7 @@ export default function SpecialistPage() {
         setStatus('locating');
         setErrorMsg('');
         if (!navigator.geolocation) {
-            setErrorMsg('GPS is not supported in this browser. Showing regional directory.');
+            setErrorMsg('GPS is not supported in this browser. Please select your city from the list.');
             setStatus('ready');
             return;
         }
@@ -142,80 +154,46 @@ export default function SpecialistPage() {
                 try {
                     const place = await reverseGeocodeCoords(loc[0], loc[1]);
                     const city = place.split(',')[0] || 'Local Area';
-                    setLocationName(`${place} (Live GPS)`);
+                    const name = `${place} (Live GPS)`;
+                    setLocationName(name);
+                    setLocationSource('gps');
+                    saveLocation(loc, name, 'gps');
                     await updateSpecialists(loc, city);
                 } catch {
-                    setLocationName('Your Exact GPS Coordinates');
+                    const name = 'Your Exact GPS Coordinates';
+                    setLocationName(name);
+                    setLocationSource('gps');
+                    saveLocation(loc, name, 'gps');
                     await updateSpecialists(loc, 'Local Area');
                 }
             },
             async (error) => {
                 console.warn('GPS prompt dismissed or unavailable:', error.message);
-                setErrorMsg('Browser GPS permission needed for exact street location. Showing network area.');
-                // Fall back to smart IP resolution
-                const success = await trySmartIPLocation();
-                if (!success) {
-                    const fallback = [16.8143, 81.5268]; // Tadepalligudem / West Godavari regional hub
-                    setUserLocation(fallback);
-                    setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
-                    await updateSpecialists(fallback, 'Tadepalligudem');
-                }
+                setErrorMsg('Browser GPS permission needed for street location. Showing regional hub.');
+                const fallback = [16.8143, 81.5268]; // Tadepalligudem / West Godavari regional hub
+                setUserLocation(fallback);
+                setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
+                setLocationSource('manual');
+                saveLocation(fallback, 'Tadepalligudem, West Godavari (Regional Hub)', 'manual');
+                await updateSpecialists(fallback, 'Tadepalligudem');
             },
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
         );
-    }, [updateSpecialists]);
+    }, [updateSpecialists, saveLocation]);
 
     /**
-     * Smart Location Resolution (PIN Code Geocoding + Dual IP Geolocation)
+     * Smart Location Resolution (Checks Saved Location -> Dual IP Geolocation)
      */
     const trySmartIPLocation = useCallback(async () => {
         try {
-            // Check freeipapi first as it provides postal/zipCode in many regions
-            const res = await fetch('https://freeipapi.com/api/json').then(r => r.json()).catch(() => null);
-            
-            // 1. If ISP provided a localized 6-digit Indian PIN code (e.g. 534196 for Pentapadu/Tadepalligudem)
-            if (res && res.zipCode && /^[1-9][0-9]{5}$/.test(res.zipCode.trim())) {
-                const pin = res.zipCode.trim();
-                try {
-                    const pinRes = await fetch(
-                        `https://nominatim.openstreetmap.org/search?postalcode=${pin}&countrycodes=in&format=json&limit=1`,
-                        { headers: { 'Accept-Language': 'en' } }
-                    ).then(r => r.json()).catch(() => null);
-
-                    if (pinRes && pinRes[0] && pinRes[0].lat && pinRes[0].lon) {
-                        const pinLat = parseFloat(pinRes[0].lat);
-                        const pinLon = parseFloat(pinRes[0].lon);
-                        const parts = (pinRes[0].display_name || '').split(',');
-                        const locality = parts.slice(0, 3).join(', ').trim() || `PIN ${pin}`;
-                        const loc = [pinLat, pinLon];
-                        setUserLocation(loc);
-                        setLocationName(`${locality} (PIN ${pin})`);
-                        await updateSpecialists(loc, parts[1]?.trim() || parts[0]?.trim());
-                        return true;
-                    }
-                } catch (e) {
-                    console.warn('PIN code resolution note:', e);
-                }
-            }
-
-            // 2. Direct IP coordinates
-            if (res && res.latitude && res.longitude && res.latitude !== 0) {
+            const res = await fetch('https://ipwho.is/').then(r => r.json()).catch(() => null);
+            if (res && res.latitude && res.longitude) {
                 const loc = [res.latitude, res.longitude];
-                const name = [res.cityName, res.regionName, res.countryName].filter(Boolean).join(', ');
+                const name = [res.city, res.region, res.country].filter(Boolean).join(', ');
                 setUserLocation(loc);
-                setLocationName(name || 'Your Live Location (Network)');
-                await updateSpecialists(loc, res.cityName);
-                return true;
-            }
-
-            // 3. Fallback to ipwho.is
-            const res2 = await fetch('https://ipwho.is/').then(r => r.json()).catch(() => null);
-            if (res2 && res2.latitude && res2.longitude) {
-                const loc = [res2.latitude, res2.longitude];
-                const name = [res2.city, res2.region, res2.country].filter(Boolean).join(', ');
-                setUserLocation(loc);
-                setLocationName(name || 'Your Live Location (Network)');
-                await updateSpecialists(loc, res2.city);
+                setLocationName(`${name} (Network ISP Gateway)`);
+                setLocationSource('ip');
+                await updateSpecialists(loc, res.city);
                 return true;
             }
         } catch (err) {
@@ -225,12 +203,33 @@ export default function SpecialistPage() {
     }, [updateSpecialists]);
 
     /**
-     * Dual-Tier Automatic Location Detection (GPS first with 10s grace, then smart IP fallback)
+     * Initial Location Initialization:
+     * 1. Check if user already picked/saved their location
+     * 2. If not, request GPS
+     * 3. Fall back to smart IP / Regional Hub
      */
     const detectLiveLocation = useCallback(async () => {
         setStatus('locating');
         setErrorMsg('');
 
+        // 1. Check local storage for persistent patient location
+        try {
+            const savedStr = localStorage.getItem(SAVED_LOC_KEY);
+            if (savedStr) {
+                const saved = JSON.parse(savedStr);
+                if (saved.loc && Array.isArray(saved.loc) && saved.loc.length === 2) {
+                    setUserLocation(saved.loc);
+                    setLocationName(saved.name || 'Saved Patient Location');
+                    setLocationSource(saved.source || 'saved');
+                    await updateSpecialists(saved.loc, (saved.name || '').split(',')[0]);
+                    return;
+                }
+            }
+        } catch (e) {
+            console.warn('Saved location read note:', e);
+        }
+
+        // 2. Try browser GPS
         if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
@@ -239,24 +238,32 @@ export default function SpecialistPage() {
                     try {
                         const place = await reverseGeocodeCoords(loc[0], loc[1]);
                         const city = place.split(',')[0] || 'Local Area';
-                        setLocationName(`${place} (Live GPS)`);
+                        const name = `${place} (Live GPS)`;
+                        setLocationName(name);
+                        setLocationSource('gps');
+                        saveLocation(loc, name, 'gps');
                         await updateSpecialists(loc, city);
                     } catch {
-                        setLocationName('Live GPS Location');
+                        const name = 'Live GPS Location';
+                        setLocationName(name);
+                        setLocationSource('gps');
+                        saveLocation(loc, name, 'gps');
                         await updateSpecialists(loc, 'Live GPS');
                     }
                 },
                 async () => {
-                    // GPS permission denied/timed out -> fall back to Smart IP
+                    // Fall back to IP or Default Regional Hub
                     const success = await trySmartIPLocation();
                     if (!success) {
-                        const fallback = [16.8143, 81.5268]; // Tadepalligudem / West Godavari regional hub
+                        const fallback = [16.8143, 81.5268];
                         setUserLocation(fallback);
                         setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
+                        setLocationSource('manual');
+                        saveLocation(fallback, 'Tadepalligudem, West Godavari (Regional Hub)', 'manual');
                         await updateSpecialists(fallback, 'Tadepalligudem');
                     }
                 },
-                { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+                { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 }
             );
         } else {
             const success = await trySmartIPLocation();
@@ -264,10 +271,12 @@ export default function SpecialistPage() {
                 const fallback = [16.8143, 81.5268];
                 setUserLocation(fallback);
                 setLocationName('Tadepalligudem, West Godavari (Regional Hub)');
+                setLocationSource('manual');
+                saveLocation(fallback, 'Tadepalligudem, West Godavari (Regional Hub)', 'manual');
                 await updateSpecialists(fallback, 'Tadepalligudem');
             }
         }
-    }, [updateSpecialists, trySmartIPLocation]);
+    }, [updateSpecialists, trySmartIPLocation, saveLocation]);
 
     // Initial detection on mount
     useEffect(() => {
@@ -275,7 +284,20 @@ export default function SpecialistPage() {
     }, [detectLiveLocation]);
 
     /**
-     * Fast & Resilient Search: Uses local Indian Gazetteer first, Nominatim fallback
+     * Handle City / District Hub Selection
+     */
+    const handleSelectHub = async (hub) => {
+        if (!hub) return;
+        setUserLocation(hub.coords);
+        const name = `${hub.name}, India`;
+        setLocationName(name);
+        setLocationSource('manual');
+        saveLocation(hub.coords, name, 'manual');
+        await updateSpecialists(hub.coords, hub.name.split('/')[0].trim());
+    };
+
+    /**
+     * Fast & Resilient Search: Uses local Indian Gazetteer, India Post PIN API, and Photon
      */
     const handleSearch = async (e) => {
         e?.preventDefault();
@@ -292,14 +314,16 @@ export default function SpecialistPage() {
                 const loc = [result.lat, result.lon];
                 setUserLocation(loc);
                 setLocationName(result.displayName);
+                setLocationSource('manual');
+                saveLocation(loc, result.displayName, 'manual');
                 await updateSpecialists(loc, searchQuery);
             } else {
-                setErrorMsg(`No locations found for "${searchQuery}". Please search a major neighborhood or city name.`);
+                setErrorMsg(`No locations found for "${searchQuery}". Please select a city from the list or enter a 6-digit Indian PIN.`);
                 setStatus('ready');
             }
         } catch (err) {
             console.error('Search error:', err);
-            setErrorMsg('Location search failed. Please check your connection.');
+            setErrorMsg('Location search failed. Please choose your city from the list below.');
             setStatus('ready');
         } finally {
             setIsSearching(false);
@@ -381,10 +405,16 @@ export default function SpecialistPage() {
             try {
                 const place = await reverseGeocodeCoords(draggedLoc[0], draggedLoc[1]);
                 const city = place.split(',')[0] || 'Local Area';
-                setLocationName(`${place} (Pinned)`);
+                const finalName = `${place} (Pinned)`;
+                setLocationName(finalName);
+                setLocationSource('manual');
+                saveLocation(draggedLoc, finalName, 'manual');
                 await updateSpecialists(draggedLoc, city);
             } catch {
-                setLocationName(`Pinned (${draggedLoc[0].toFixed(3)}, ${draggedLoc[1].toFixed(3)})`);
+                const fallbackName = `Pinned (${draggedLoc[0].toFixed(3)}, ${draggedLoc[1].toFixed(3)})`;
+                setLocationName(fallbackName);
+                setLocationSource('manual');
+                saveLocation(draggedLoc, fallbackName, 'manual');
                 await updateSpecialists(draggedLoc);
             }
         });
@@ -398,10 +428,16 @@ export default function SpecialistPage() {
             try {
                 const place = await reverseGeocodeCoords(clickedLoc[0], clickedLoc[1]);
                 const city = place.split(',')[0] || 'Local Area';
-                setLocationName(`${place} (Pinned)`);
+                const finalName = `${place} (Pinned)`;
+                setLocationName(finalName);
+                setLocationSource('manual');
+                saveLocation(clickedLoc, finalName, 'manual');
                 await updateSpecialists(clickedLoc, city);
             } catch {
-                setLocationName(`Pinned (${clickedLoc[0].toFixed(3)}, ${clickedLoc[1].toFixed(3)})`);
+                const fallbackName = `Pinned (${clickedLoc[0].toFixed(3)}, ${clickedLoc[1].toFixed(3)})`;
+                setLocationName(fallbackName);
+                setLocationSource('manual');
+                saveLocation(clickedLoc, fallbackName, 'manual');
                 await updateSpecialists(clickedLoc);
             }
         });
@@ -512,17 +548,51 @@ export default function SpecialistPage() {
                     </div>
                 )}
 
+                {/* Region / City Hub Dropdown Selector */}
+                <div style={{ marginBottom: '10px' }}>
+                    <div style={{ marginBottom: '4px', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <MapPin size={12} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                        <span><strong>Select Patient City / District:</strong></span>
+                    </div>
+                    <select
+                        value={REGIONAL_HUBS.find(h => locationName.toLowerCase().includes(h.name.split('/')[0].trim().toLowerCase()))?.id || ''}
+                        onChange={(e) => {
+                            const hub = REGIONAL_HUBS.find(h => h.id === e.target.value);
+                            if (hub) handleSelectHub(hub);
+                        }}
+                        style={{
+                            width: '100%',
+                            padding: '8px 10px',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            borderRadius: 'var(--radius-md)',
+                            border: '1px solid var(--accent-primary)',
+                            background: 'var(--surface-bg)',
+                            color: 'var(--text-primary)',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        <option value="" disabled>-- Choose Your City or District --</option>
+                        {['Godavari & Coastal AP', 'Central Andhra', 'North Coastal AP', 'Rayalaseema', 'Telangana', 'National Metros'].map(group => (
+                            <optgroup key={group} label={`📍 ${group}`}>
+                                {REGIONAL_HUBS.filter(h => h.group === group).map(h => (
+                                    <option key={h.id} value={h.id}>{h.name}</option>
+                                ))}
+                            </optgroup>
+                        ))}
+                    </select>
+                </div>
+
                 {/* Pinpoint Location Search Box */}
                 <div style={{ marginBottom: '6px', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <MapPin size={12} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-                    <span>Search PIN code, town, or drag the red pin on the map:</span>
+                    <span>Or search Indian PIN code (e.g. 534101) or locality:</span>
                 </div>
                 <form onSubmit={handleSearch} style={{ display: 'flex', gap: '8px', marginBottom: 'var(--space-3)' }}>
                     <div style={{ position: 'relative', flex: 1 }}>
                         <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         <input
                             type="text"
-                            placeholder="Enter 6-digit PIN (e.g. 534196), city, or locality..."
+                            placeholder="Enter 6-digit PIN (e.g. 534101) or town..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             style={{
@@ -541,7 +611,7 @@ export default function SpecialistPage() {
                     </button>
                 </form>
 
-                {/* Quick Metro Selector Chips */}
+                {/* Quick Hub Selector Chips */}
                 <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', marginBottom: '12px', paddingBottom: '2px' }}>
                     <button
                         type="button"
@@ -551,8 +621,8 @@ export default function SpecialistPage() {
                             fontSize: '11px',
                             padding: '4px 8px',
                             whiteSpace: 'nowrap',
-                            background: 'rgba(6, 214, 160, 0.15)',
-                            color: 'var(--accent-primary)',
+                            background: locationSource === 'gps' ? 'var(--accent-primary)' : 'rgba(6, 214, 160, 0.15)',
+                            color: locationSource === 'gps' ? 'white' : 'var(--accent-primary)',
                             border: '1px solid rgba(6, 214, 160, 0.4)',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -563,56 +633,62 @@ export default function SpecialistPage() {
                     >
                         <Navigation size={12} /> Live GPS
                     </button>
-                    {METRO_CITIES.map(city => (
-                        <button
-                            key={city.name}
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={async () => {
-                                setUserLocation(city.coords);
-                                setLocationName(`${city.name}, India`);
-                                await updateSpecialists(city.coords, city.name);
-                            }}
-                            style={{
-                                fontSize: '11px',
-                                padding: '4px 8px',
-                                whiteSpace: 'nowrap',
-                                background: locationName.includes(city.name) ? 'var(--accent-primary)' : 'rgba(0,0,0,0.05)',
-                                color: locationName.includes(city.name) ? 'white' : 'var(--text-secondary)',
-                                fontWeight: locationName.includes(city.name) ? 600 : 400
-                            }}
-                        >
-                            {city.name}
-                        </button>
-                    ))}
+                    {REGIONAL_HUBS.slice(0, 8).map(hub => {
+                        const isSelected = locationName.toLowerCase().includes(hub.name.split('/')[0].trim().toLowerCase());
+                        return (
+                            <button
+                                key={hub.id}
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => handleSelectHub(hub)}
+                                style={{
+                                    fontSize: '11px',
+                                    padding: '4px 8px',
+                                    whiteSpace: 'nowrap',
+                                    background: isSelected ? 'var(--accent-primary)' : 'rgba(0,0,0,0.05)',
+                                    color: isSelected ? 'white' : 'var(--text-secondary)',
+                                    fontWeight: isSelected ? 600 : 400
+                                }}
+                            >
+                                {hub.name.split('/')[0].trim()}
+                            </button>
+                        );
+                    })}
                 </div>
 
-                {/* Active Live Location Badge & Refresh */}
+                {/* Active Location Badge & Diagnostic Details */}
                 <div style={{
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
+                    flexDirection: 'column',
+                    gap: '4px',
                     padding: '8px 12px',
                     borderRadius: 'var(--radius-md)',
-                    background: 'rgba(6, 214, 160, 0.08)',
-                    border: '1px solid rgba(6, 214, 160, 0.3)',
+                    background: locationSource === 'ip' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(6, 214, 160, 0.08)',
+                    border: `1px solid ${locationSource === 'ip' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(6, 214, 160, 0.3)'}`,
                     marginBottom: 'var(--space-3)',
                     fontSize: '12px'
                 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)', fontWeight: 500, overflow: 'hidden' }}>
-                        <Navigation size={14} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-                        <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                            {locationName}
-                        </span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)', fontWeight: 600 }}>
+                            <Navigation size={14} style={{ color: locationSource === 'ip' ? '#D97706' : 'var(--accent-primary)', flexShrink: 0 }} />
+                            <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '300px' }}>
+                                {locationName}
+                            </span>
+                        </div>
+                        <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={detectLiveLocation}
+                            title="Re-detect live location"
+                            style={{ padding: '2px 6px', height: 'auto', color: 'var(--accent-primary)' }}
+                        >
+                            <RefreshCw size={13} />
+                        </button>
                     </div>
-                    <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={detectLiveLocation}
-                        title="Re-detect live GPS / network location"
-                        style={{ padding: '2px 6px', height: 'auto', color: 'var(--accent-primary)' }}
-                    >
-                        <RefreshCw size={13} />
-                    </button>
+                    {locationSource === 'ip' && (
+                        <div style={{ fontSize: '11px', color: '#B45309', lineHeight: 1.3 }}>
+                            ⚠️ ISP routed via network gateway. Select your city from the dropdown above or enter PIN for exact distance to local clinics.
+                        </div>
+                    )}
                 </div>
                 
                 {/* Status Indicator */}
