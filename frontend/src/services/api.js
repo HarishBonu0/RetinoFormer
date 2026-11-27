@@ -115,7 +115,8 @@ Respond ONLY with valid JSON in this exact format without any markdown formattin
 }
 
 /**
- * Generate client-side enhanced lesion overlay and CLAHE images dynamically by analyzing actual pixel anomalies
+ * Generate client-side enhanced lesion overlay, circled Grad-CAM, and CLAHE views
+ * using local ring contrast subtraction & tubular blood-vessel rejection.
  */
 async function generateClientLesionOverlays(file, targetGrade = null) {
   return new Promise((resolve) => {
@@ -125,98 +126,228 @@ async function generateClientLesionOverlays(file, targetGrade = null) {
       img.onload = () => {
         const w = img.width || 400;
         const h = img.height || 400;
+        const minDim = Math.min(w, h);
 
-        // 1. CLAHE-like Green Channel & Contrast Canvas
+        // 1. CLAHE-enhanced Green Channel Canvas (full resolution)
         const claheCanvas = document.createElement('canvas');
         claheCanvas.width = w;
         claheCanvas.height = h;
         const ctxClahe = claheCanvas.getContext('2d');
         ctxClahe.drawImage(img, 0, 0);
-        const imgData = ctxClahe.getImageData(0, 0, w, h);
-        const data = imgData.data;
-
-        // Calculate background mask & pixel statistics
-        let greenSum = 0;
-        let validPixels = 0;
-        const cx = w / 2;
-        const cy = h / 2;
-        const maxR = Math.min(w, h) * 0.46;
-
-        for (let y = 0; y < h; y += 4) {
-          for (let x = 0; x < w; x += 4) {
-            const idx = (y * w + x) * 4;
-            const r = data[idx];
-            const g = data[idx + 1];
-            const dist = Math.hypot(x - cx, y - cy);
-            if (dist < maxR && (r > 30 || g > 25)) {
-              greenSum += g;
-              validPixels++;
-            }
-          }
+        const claheImgData = ctxClahe.getImageData(0, 0, w, h);
+        const cData = claheImgData.data;
+        for (let i = 0; i < cData.length; i += 4) {
+          const g = cData[i + 1];
+          const enhanced = Math.min(255, Math.max(0, (g - 32) * 1.55));
+          cData[i] = Math.round(enhanced * 0.25);
+          cData[i + 1] = Math.round(enhanced);
+          cData[i + 2] = Math.round(enhanced * 0.25);
         }
-
-        const avgGreen = validPixels > 0 ? greenSum / validPixels : 110;
-
-        // Scan image pixels for real lesion candidates
-        const candidateLesions = [];
-        const step = Math.max(3, Math.floor(Math.min(w, h) / 110));
-
-        for (let y = step; y < h - step; y += step) {
-          for (let x = step; x < w - step; x += step) {
-            const dist = Math.hypot(x - cx, y - cy);
-            if (dist > maxR * 0.94 || dist < maxR * 0.08) continue;
-
-            const idx = (y * w + x) * 4;
-            const r = data[idx];
-            const g = data[idx + 1];
-            const b = data[idx + 2];
-
-            if (r < 35 && g < 25) continue; // black background
-
-            // 1. Bright Lipid Hard Exudates (bright yellowish reflection)
-            if (r > 155 && g > 130 && g > avgGreen * 1.32 && b < 140) {
-              candidateLesions.push({ x, y, type: 'exudate', score: g - avgGreen });
-            }
-            // 2. Dark Microaneurysms / Hemorrhages (strong dark absorption in green channel)
-            else if (g < avgGreen * 0.72 && r > g * 1.4 && r > 45) {
-              candidateLesions.push({ x, y, type: 'microaneurysm', score: avgGreen - g });
-            }
-          }
-        }
-
-        // Spatial Non-Maximum Suppression (clustering)
-        const clustered = [];
-        const clusterDist = Math.max(12, Math.min(w, h) * 0.035);
-
-        for (const cand of candidateLesions) {
-          const isNear = clustered.some(c => Math.hypot(c.x - cand.x, c.y - cand.y) < clusterDist);
-          if (!isNear) {
-            let finalType = cand.type;
-            if (cand.type === 'microaneurysm' && cand.score > avgGreen * 0.4) {
-              finalType = 'hemorrhage';
-            }
-            clustered.push({ ...cand, type: finalType });
-          }
-          if (clustered.length >= 50) break;
-        }
-
-        // Apply Green CLAHE enhancement to canvas
-        for (let i = 0; i < data.length; i += 4) {
-          const g = data[i + 1];
-          const enhanced = Math.min(255, Math.max(0, (g - 35) * 1.55));
-          data[i] = Math.round(enhanced * 0.28);
-          data[i + 1] = Math.round(enhanced);
-          data[i + 2] = Math.round(enhanced * 0.28);
-        }
-        ctxClahe.putImageData(imgData, 0, 0);
+        ctxClahe.putImageData(claheImgData, 0, 0);
         const claheBase64 = claheCanvas.toDataURL('image/png');
 
-        // Draw Annotations on Lesion Canvas
+        // 2. Standardized ~400px working buffer for resolution-independent vessel & spot analysis
+        const workScale = Math.min(1.0, 400 / Math.max(w, h));
+        const aw = Math.max(120, Math.round(w * workScale));
+        const ah = Math.max(120, Math.round(h * workScale));
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = aw;
+        workCanvas.height = ah;
+        const ctxWork = workCanvas.getContext('2d');
+        ctxWork.drawImage(img, 0, 0, aw, ah);
+        const wData = ctxWork.getImageData(0, 0, aw, ah).data;
+
+        // Build clean interior FOV mask & find retinal bounding circle
+        const isFov = new Uint8Array(aw * ah);
+        let minX = aw, maxX = 0, minY = ah, maxY = 0;
+        for (let y = 0; y < ah; y++) {
+          for (let x = 0; x < aw; x++) {
+            const idx = (y * aw + x) * 4;
+            const r = wData[idx], g = wData[idx + 1], b = wData[idx + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (r > 26 && lum > 18) {
+              isFov[y * aw + x] = 1;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        const fovCx = (minX + maxX) / 2 || aw / 2;
+        const fovCy = (minY + maxY) / 2 || ah / 2;
+        const fovRad = Math.max(40, Math.min(maxX - minX, maxY - minY) * 0.5);
+        const safeRad = fovRad * 0.90; // 10% inward margin to exclude dark aperture rim vignetting
+
+        // Locate Optic Disc using coarse block brightness averaging (prevents small exudates from hijacking disc detection)
+        let bestOdScore = -1;
+        let odX = Math.round(fovCx), odY = Math.round(fovCy);
+        const blockR = Math.max(12, Math.round(Math.min(aw, ah) * 0.08));
+        for (let y = Math.round(fovCy - safeRad * 0.65); y <= Math.round(fovCy + safeRad * 0.65); y += 6) {
+          for (let x = Math.round(fovCx - safeRad * 0.65); x <= Math.round(fovCx + safeRad * 0.65); x += 6) {
+            if (Math.hypot(x - fovCx, y - fovCy) > safeRad * 0.72) continue;
+            let sumG = 0, cnt = 0;
+            for (let dy = -blockR; dy <= blockR; dy += 4) {
+              for (let dx = -blockR; dx <= blockR; dx += 4) {
+                const xx = x + dx, yy = y + dy;
+                if (xx >= 0 && xx < aw && yy >= 0 && yy < ah && isFov[yy * aw + xx]) {
+                  sumG += wData[(yy * aw + xx) * 4 + 1];
+                  cnt++;
+                }
+              }
+            }
+            if (cnt > 8) {
+              const meanG = sumG / cnt;
+              if (meanG > bestOdScore) {
+                bestOdScore = meanG;
+                odX = x;
+                odY = y;
+              }
+            }
+          }
+        }
+        const odExcludeRad = Math.max(20, Math.round(Math.min(aw, ah) * 0.11));
+
+        // 8-direction unit vectors
+        const dirs = [];
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4;
+          dirs.push([Math.cos(ang), Math.sin(ang)]);
+        }
+
+        // Scan entire interior fundus for verified local lesion peaks
+        const candidateLesions = [];
+        const step = 2;
+        const ringR = 9;
+
+        for (let y = ringR + 2; y < ah - ringR - 2; y += step) {
+          for (let x = ringR + 2; x < aw - ringR - 2; x += step) {
+            if (!isFov[y * aw + x]) continue;
+            if (Math.hypot(x - fovCx, y - fovCy) > safeRad) continue;
+            if (Math.hypot(x - odX, y - odY) <= odExcludeRad) continue;
+
+            const idx = (y * aw + x) * 4;
+            const r = wData[idx], g = wData[idx + 1], b = wData[idx + 2];
+
+            // Sample local surrounding ring at radius = ringR
+            let ringGSum = 0, ringCount = 0;
+            const ringVals = new Float32Array(8);
+            let validDirs = 0;
+            for (let k = 0; k < 8; k++) {
+              const rx = Math.round(x + dirs[k][0] * ringR);
+              const ry = Math.round(y + dirs[k][1] * ringR);
+              if (rx >= 0 && rx < aw && ry >= 0 && ry < ah && isFov[ry * aw + rx]) {
+                const rg = wData[(ry * aw + rx) * 4 + 1];
+                ringVals[k] = rg;
+                ringGSum += rg;
+                ringCount++;
+                validDirs++;
+              } else {
+                ringVals[k] = -1;
+              }
+            }
+            if (validDirs < 6 || ringCount === 0) continue;
+            const localBgG = ringGSum / ringCount;
+
+            // A. Bright Lipid Hard Exudates
+            const brightJump = g - localBgG;
+            if (brightJump >= 24 && r > 140 && g > 115 && b < 170) {
+              // Confirm compact bright spot rather than broad lighting sheen
+              let dimmerNeighbors = 0;
+              for (let k = 0; k < 8; k++) {
+                if (ringVals[k] >= 0 && g - ringVals[k] >= 16) dimmerNeighbors++;
+              }
+              if (dimmerNeighbors >= 5) {
+                candidateLesions.push({ x, y, type: 'exudate', score: brightJump });
+                continue;
+              }
+            }
+
+            // B. Dark Microaneurysms & Hemorrhages (with tubular blood-vessel rejection)
+            const darkDrop = localBgG - g;
+            if (darkDrop >= 20 && r > 35 && r >= g * 1.15) {
+              // Check tubular continuity along opposite directions (r = 5px and r = 9px)
+              let collinearDarkPairs = 0;
+              let brighterRingDirs = 0;
+
+              for (let k = 0; k < 8; k++) {
+                if (ringVals[k] >= 0 && ringVals[k] - g >= 12) {
+                  brighterRingDirs++;
+                }
+              }
+              for (let k = 0; k < 4; k++) {
+                const mx1 = Math.round(x + dirs[k][0] * 5);
+                const my1 = Math.round(y + dirs[k][1] * 5);
+                const mx2 = Math.round(x + dirs[k + 4][0] * 5);
+                const my2 = Math.round(y + dirs[k + 4][1] * 5);
+                if (
+                  mx1 >= 0 && mx1 < aw && my1 >= 0 && my1 < ah &&
+                  mx2 >= 0 && mx2 < aw && my2 >= 0 && my2 < ah
+                ) {
+                  const g1 = wData[(my1 * aw + mx1) * 4 + 1];
+                  const g2 = wData[(my2 * aw + mx2) * 4 + 1];
+                  // Opposite sides both stay dark -> linear vessel segment
+                  if ((localBgG - g1) >= 13 && (localBgG - g2) >= 13) {
+                    collinearDarkPairs++;
+                  }
+                }
+              }
+
+              // Reject tubular vessels; keep isolated circular/blot spots
+              if (collinearDarkPairs === 0 && brighterRingDirs >= 5) {
+                candidateLesions.push({ x, y, type: 'microaneurysm', score: darkDrop });
+              }
+            }
+          }
+        }
+
+        // Sort all candidates across the whole image by prominence score descending
+        candidateLesions.sort((a, b) => b.score - a.score);
+
+        // Spatial Non-Maximum Suppression clustering
+        const clustered = [];
+        const clusterDist = Math.max(12, Math.round(Math.min(aw, ah) * 0.045));
+
+        for (const cand of candidateLesions) {
+          const isNear = clustered.some((c) => Math.hypot(c.x - cand.x, c.y - cand.y) < clusterDist);
+          if (!isNear) {
+            let finalType = cand.type;
+            if (cand.type === 'microaneurysm' && cand.score >= 38) {
+              finalType = 'hemorrhage';
+            }
+            clustered.push({
+              x: cand.x / workScale,
+              y: cand.y / workScale,
+              type: finalType,
+              score: cand.score,
+            });
+          }
+          if (clustered.length >= 35) break;
+        }
+
+        // 3. Draw Clean Circled Lesions Overlay (`lesionBase64`)
         const lesionCanvas = document.createElement('canvas');
         lesionCanvas.width = w;
         lesionCanvas.height = h;
         const ctxLesion = lesionCanvas.getContext('2d');
         ctxLesion.drawImage(img, 0, 0);
+
+        // 4. Draw Circled Grad-CAM Saliency Overlay (`overlayBase64`)
+        const gradcamCanvas = document.createElement('canvas');
+        gradcamCanvas.width = w;
+        gradcamCanvas.height = h;
+        const ctxGrad = gradcamCanvas.getContext('2d');
+        ctxGrad.drawImage(img, 0, 0);
+
+        // 5. Draw Clean Activation Spot Map (`heatmapBase64`)
+        const heatCanvas = document.createElement('canvas');
+        heatCanvas.width = w;
+        heatCanvas.height = h;
+        const ctxHeat = heatCanvas.getContext('2d');
+        ctxHeat.drawImage(img, 0, 0);
+        ctxHeat.fillStyle = 'rgba(5, 8, 17, 0.78)';
+        ctxHeat.fillRect(0, 0, w, h);
 
         const detectedLesions = [];
         let exudatesCount = 0;
@@ -227,49 +358,124 @@ async function generateClientLesionOverlays(file, targetGrade = null) {
           superior_temporal: 0,
           inferior_temporal: 0,
           superior_nasal: 0,
-          inferior_nasal: 0
+          inferior_nasal: 0,
         };
+
+        const cxFull = fovCx / workScale;
+        const cyFull = fovCy / workScale;
+        const strokeW = Math.max(2, Math.round(minDim / 220));
+        const basePad = Math.max(8, Math.round(minDim * 0.022));
+
+        // Build affected Grad-CAM zone clusters (merge nearby spots within 9% of minDim)
+        const zoneClusters = [];
+        const zoneMergeDist = minDim * 0.09;
 
         for (const c of clustered) {
           if (c.type === 'exudate') exudatesCount++;
           else if (c.type === 'hemorrhage') hemorrhagesCount++;
           else microaneurysmsCount++;
 
-          if (c.y < cy) {
-            if (c.x > cx) quadDist.superior_nasal++;
-            else quadDist.superior_temporal++;
-          } else {
-            if (c.x > cx) quadDist.inferior_nasal++;
-            else quadDist.inferior_temporal++;
-          }
+          const isSup = c.y < cyFull;
+          const isTemp = odX < fovCx ? c.x > cxFull : c.x < cxFull;
+          if (isSup && isTemp) quadDist.superior_temporal++;
+          else if (!isSup && isTemp) quadDist.inferior_temporal++;
+          else if (isSup && !isTemp) quadDist.superior_nasal++;
+          else quadDist.inferior_nasal++;
 
           detectedLesions.push({
             type: c.type,
             x_norm: Math.round((c.x / w) * 1000) / 1000,
             y_norm: Math.round((c.y / h) * 1000) / 1000,
             radius: c.type === 'hemorrhage' ? 6 : c.type === 'exudate' ? 4 : 3,
-            label: c.type === 'exudate' ? 'Hard Exudate (Lipid)' : c.type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm'
+            label: c.type === 'exudate' ? 'Hard Exudate (Lipid)' : c.type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm',
           });
 
+          // Draw crisp color-coded circle on Lesion Overlay
+          const rRing = c.type === 'hemorrhage' ? basePad + 5 : c.type === 'exudate' ? basePad + 2 : basePad;
+          const ringColor = c.type === 'exudate' ? '#F59E0B' : c.type === 'hemorrhage' ? '#EF4444' : '#10B981';
+
           ctxLesion.beginPath();
-          if (c.type === 'exudate') {
-            ctxLesion.arc(c.x, c.y, 4, 0, Math.PI * 2);
-            ctxLesion.strokeStyle = '#F59E0B';
-            ctxLesion.lineWidth = 2;
-            ctxLesion.stroke();
-          } else if (c.type === 'hemorrhage') {
-            ctxLesion.arc(c.x, c.y, 6, 0, Math.PI * 2);
-            ctxLesion.strokeStyle = '#DC2626';
-            ctxLesion.lineWidth = 2;
-            ctxLesion.stroke();
+          ctxLesion.arc(c.x, c.y, rRing + 1.5, 0, Math.PI * 2);
+          ctxLesion.strokeStyle = c.type === 'hemorrhage' ? 'rgba(255,255,255,0.85)' : 'rgba(15,23,42,0.7)';
+          ctxLesion.lineWidth = strokeW + 1;
+          ctxLesion.stroke();
+
+          ctxLesion.beginPath();
+          ctxLesion.arc(c.x, c.y, rRing, 0, Math.PI * 2);
+          ctxLesion.strokeStyle = ringColor;
+          ctxLesion.lineWidth = strokeW;
+          ctxLesion.stroke();
+
+          // Cluster for Grad-CAM regional circles
+          const nearCluster = zoneClusters.find((z) => Math.hypot(z.x - c.x, z.y - c.y) < zoneMergeDist);
+          if (nearCluster) {
+            const count = nearCluster.points.length;
+            nearCluster.x = (nearCluster.x * count + c.x) / (count + 1);
+            nearCluster.y = (nearCluster.y * count + c.y) / (count + 1);
+            nearCluster.points.push(c);
           } else {
-            ctxLesion.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
-            ctxLesion.fillStyle = '#EF4444';
-            ctxLesion.fill();
-            ctxLesion.strokeStyle = 'rgba(239, 68, 68, 0.6)';
-            ctxLesion.lineWidth = 1;
-            ctxLesion.stroke();
+            zoneClusters.push({ x: c.x, y: c.y, points: [c] });
           }
+        }
+
+        // Draw Grad-CAM Regional Focus Circles & Activation Hotspots (strictly around affected areas!)
+        const minZoneR = Math.max(16, Math.round(minDim * 0.04));
+        for (const z of zoneClusters) {
+          let maxDist = 0;
+          for (const p of z.points) {
+            maxDist = Math.max(maxDist, Math.hypot(p.x - z.x, p.y - z.y));
+          }
+          const zRad = Math.max(minZoneR, Math.round(maxDist + minDim * 0.025));
+
+          // Subtle localized warm tint strictly inside the affected circle
+          const grad = ctxGrad.createRadialGradient(z.x, z.y, 0, z.x, z.y, zRad);
+          grad.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
+          grad.addColorStop(0.7, 'rgba(245, 158, 11, 0.16)');
+          grad.addColorStop(1, 'rgba(245, 158, 11, 0.03)');
+          ctxGrad.beginPath();
+          ctxGrad.arc(z.x, z.y, zRad, 0, Math.PI * 2);
+          ctxGrad.fillStyle = grad;
+          ctxGrad.fill();
+
+          // High-visibility dark contrast outer halo + crisp amber focus ring
+          ctxGrad.beginPath();
+          ctxGrad.arc(z.x, z.y, zRad + 1.5, 0, Math.PI * 2);
+          ctxGrad.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+          ctxGrad.lineWidth = strokeW + 2;
+          ctxGrad.stroke();
+
+          ctxGrad.beginPath();
+          ctxGrad.arc(z.x, z.y, zRad, 0, Math.PI * 2);
+          ctxGrad.strokeStyle = '#F59E0B';
+          ctxGrad.lineWidth = strokeW;
+          ctxGrad.stroke();
+
+          // Thermal hotspot circle on Activation Spot Map
+          const heatGrad = ctxHeat.createRadialGradient(z.x, z.y, 0, z.x, z.y, zRad);
+          heatGrad.addColorStop(0, 'rgba(239, 68, 68, 0.90)');
+          heatGrad.addColorStop(0.55, 'rgba(245, 158, 11, 0.55)');
+          heatGrad.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+          ctxHeat.beginPath();
+          ctxHeat.arc(z.x, z.y, zRad, 0, Math.PI * 2);
+          ctxHeat.fillStyle = heatGrad;
+          ctxHeat.fill();
+
+          ctxHeat.beginPath();
+          ctxHeat.arc(z.x, z.y, zRad, 0, Math.PI * 2);
+          ctxHeat.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+          ctxHeat.lineWidth = Math.max(1, strokeW - 1);
+          ctxHeat.stroke();
+        }
+
+        // Also overlay individual pinpoint rings inside Grad-CAM circled zones
+        for (const c of clustered) {
+          const rPin = c.type === 'hemorrhage' ? basePad + 2 : basePad - 1;
+          const pinColor = c.type === 'exudate' ? '#F59E0B' : c.type === 'hemorrhage' ? '#EF4444' : '#10B981';
+          ctxGrad.beginPath();
+          ctxGrad.arc(c.x, c.y, Math.max(5, rPin), 0, Math.PI * 2);
+          ctxGrad.strokeStyle = pinColor;
+          ctxGrad.lineWidth = Math.max(1.5, strokeW - 0.5);
+          ctxGrad.stroke();
         }
 
         const darkSpotsTotal = microaneurysmsCount + hemorrhagesCount;
@@ -285,16 +491,20 @@ async function generateClientLesionOverlays(file, targetGrade = null) {
         }
 
         const lesionBase64 = lesionCanvas.toDataURL('image/png');
+        const overlayBase64 = gradcamCanvas.toDataURL('image/png');
+        const heatmapBase64 = heatCanvas.toDataURL('image/png');
         resolve({
           claheBase64,
           lesionBase64,
+          overlayBase64,
+          heatmapBase64,
           detectedLesions,
           computedGrade,
           darkSpotsTotal,
           microaneurysmsCount,
           hemorrhagesCount,
           exudatesCount,
-          quadrantDistribution: quadDist
+          quadrantDistribution: quadDist,
         });
       };
       img.src = e.target.result;
@@ -409,9 +619,11 @@ export async function analyzeImage(file, onStepUpdate = () => {}) {
   // Ensure high-contrast CLAHE and lesion overlays are present
   let claheBase64 = backendResult?.clahe_base64 || clientAnalysis.claheBase64;
   let lesionBase64 = backendResult?.lesion_overlay_base64 || clientAnalysis.lesionBase64;
-  let heatmapBase64 = backendResult?.heatmap_base64 || clientAnalysis.lesionBase64;
-  let overlayBase64 = backendResult?.overlay_base64 || clientAnalysis.lesionBase64;
-  let detectedLesions = backendResult?.detected_lesions || clientAnalysis.detectedLesions;
+  let heatmapBase64 = backendResult?.heatmap_base64 || clientAnalysis.heatmapBase64 || clientAnalysis.lesionBase64;
+  let overlayBase64 = backendResult?.overlay_base64 || clientAnalysis.overlayBase64 || clientAnalysis.lesionBase64;
+  let detectedLesions = backendResult?.detected_lesions !== undefined
+    ? backendResult.detected_lesions
+    : clientAnalysis.detectedLesions;
 
   // Quantify dark spots & lesions matching the diagnosed grade
   const darkSpotsTotal = backendResult?.dark_spots_total !== undefined

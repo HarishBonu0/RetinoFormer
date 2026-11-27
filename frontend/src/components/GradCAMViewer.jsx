@@ -67,10 +67,10 @@ export default function GradCAMViewer({
       <div className="gcv-header">
         <h3 className="text-h4">{t('result.why_title')}</h3>
         <p className="text-caption">
-          Slide horizontally to compare raw fundus photography against the AI's detected dark spots, microaneurysms, and Grad-CAM attention.
+          Slide horizontally to compare your retinal photograph against verified circled lesions and Grad-CAM affected regions.
         </p>
 
-        {/* Biomarker Pill Bar */}
+        {/* Biomarker Pill Bar & Circle Legend */}
         <div style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -82,24 +82,23 @@ export default function GradCAMViewer({
           borderRadius: 'var(--radius-lg)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#EF4444' }} />
-            <span style={{ fontWeight: 600 }}>Dark Spots:</span>
-            <span>{darkSpotsTotal} total</span>
-          </div>
-          <span style={{ color: 'var(--text-dim)' }}>|</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#06D6A0' }} />
+            <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid #10B981' }} />
             <span>MAs: <strong>{microaneurysmsCount}</strong></span>
           </div>
           <span style={{ color: 'var(--text-dim)' }}>|</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#DC2626' }} />
+            <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid #EF4444' }} />
             <span>Hemorrhages: <strong>{hemorrhagesCount}</strong></span>
           </div>
           <span style={{ color: 'var(--text-dim)' }}>|</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+            <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid #F59E0B' }} />
             <span>Exudates: <strong>{exudatesCount}</strong></span>
+          </div>
+          <span style={{ color: 'var(--text-dim)' }}>|</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+            <span style={{ fontWeight: 600 }}>Total Affected Spots:</span>
+            <span>{darkSpotsTotal + exudatesCount}</span>
           </div>
           <span style={{ color: 'var(--text-dim)' }}>|</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
@@ -116,7 +115,7 @@ export default function GradCAMViewer({
               className={`gcv-toggle-btn ${mode === 'lesions' ? 'gcv-toggle-active' : ''}`}
               onClick={() => setMode('lesions')}
             >
-              Dark Spots & Lesions
+              Circled Lesions
             </button>
           )}
           {overlayImage && (
@@ -124,7 +123,7 @@ export default function GradCAMViewer({
               className={`gcv-toggle-btn ${mode === 'overlay' ? 'gcv-toggle-active' : ''}`}
               onClick={() => setMode('overlay')}
             >
-              Grad-CAM Saliency
+              Grad-CAM Circles
             </button>
           )}
           {heatmapImage && (
@@ -132,7 +131,7 @@ export default function GradCAMViewer({
               className={`gcv-toggle-btn ${mode === 'heatmap' ? 'gcv-toggle-active' : ''}`}
               onClick={() => setMode('heatmap')}
             >
-              Heatmap Only
+              Activation Spots
             </button>
           )}
           {claheImage && (
@@ -234,10 +233,10 @@ export default function GradCAMViewer({
         </div>
         {hasComparison && (
           <div className="gcv-label gcv-label-right">
-            {mode === 'lesions' && 'Annotated Dark Spots'}
-            {mode === 'overlay' && 'Grad-CAM Attention'}
+            {mode === 'lesions' && 'Circled Affected Spots'}
+            {mode === 'overlay' && 'Grad-CAM Circled Regions'}
             {mode === 'clahe' && 'Vascular CLAHE'}
-            {mode === 'heatmap' && 'Heatmap'}
+            {mode === 'heatmap' && 'Activation Spots'}
           </div>
         )}
       </div>

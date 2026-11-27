@@ -108,12 +108,17 @@ class RetinaFormerPredictor:
             predicted_class = biomarkers["clinical_grade"]
             confidence = biomarkers["calibrated_confidence"]
 
-        # 5. Generate Explainability Grad-CAM heatmaps anchored to observed lesion coordinates
+        # 5. Generate Explainability Grad-CAM circled localization anchored strictly to verified lesions
         heatmap_b64 = None
         overlay_b64 = None
         if generate_explanation:
             try:
-                vit_map = compute_vit_attribution(self.model, input_tensor, target_class=predicted_class)
+                # Only use ViT attribution when fine-tuned weights are loaded; avoid random untrained gradient noise
+                vit_map = (
+                    compute_vit_attribution(self.model, input_tensor, target_class=predicted_class)
+                    if self.is_trained
+                    else None
+                )
                 heatmap = generate_lesion_anchored_heatmap(
                     img_rgb,
                     microaneurysms=biomarkers.get("microaneurysms", []),
@@ -121,7 +126,15 @@ class RetinaFormerPredictor:
                     exudates=biomarkers.get("exudates", []),
                     vit_heatmap=vit_map
                 )
-                heatmap_b64, overlay_b64 = generate_overlay_base64(img_rgb, heatmap)
+                heatmap_b64, overlay_b64 = generate_overlay_base64(
+                    img_rgb,
+                    heatmap,
+                    lesions={
+                        "microaneurysms": biomarkers.get("microaneurysms", []),
+                        "hemorrhages": biomarkers.get("hemorrhages", []),
+                        "exudates": biomarkers.get("exudates", []),
+                    },
+                )
             except Exception as e:
                 print(f"Explainability warning: {e}")
 

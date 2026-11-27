@@ -171,9 +171,9 @@ function useConcaveRetinaGeometry(radius = 1.39, diskRadius = 1.25, rings = 32, 
         const len = Math.sqrt(x * x + y * y + z * z);
         normals.push(-x / len, -y / len, -z / len);
 
-        // UV coordinates mapping circular fundus into [0, 1]
+        // UV coordinates mapping circular fundus into [0, 1] matching TextureLoader (flipY = true)
         const u = (x / (2 * diskRadius)) + 0.5;
-        const v = 1.0 - ((y / (2 * diskRadius)) + 0.5); // Invert Y so scan is upright
+        const v = (y / (2 * diskRadius)) + 0.5;
         uvs.push(u, v);
       }
     }
@@ -255,8 +255,9 @@ function AnatomicalEyeGlobe({
       return uploadedImage?.dataUrl || patientResult?.fundus_image_url || (typeof uploadedImage === 'string' ? uploadedImage : null);
     }
     if (projectionLayer === 'heatmap') {
-      return patientResult?.heatmap_base64
-        ? (patientResult.heatmap_base64.startsWith('data:') ? patientResult.heatmap_base64 : `data:image/png;base64,${patientResult.heatmap_base64}`)
+      const gradImg = patientResult?.overlay_base64 || patientResult?.heatmap_base64;
+      return gradImg
+        ? (gradImg.startsWith('data:') ? gradImg : `data:image/png;base64,${gradImg}`)
         : null;
     }
     if (projectionLayer === 'overlay') {
@@ -297,122 +298,50 @@ function AnatomicalEyeGlobe({
     return () => { active = false; };
   }, [activeTextureSrc]);
 
-  // Patient's Detected Lesions mapped directly into 3D Spherical Coordinates
+  // Patient's Detected Lesions mapped directly into 3D Spherical Coordinates (strictly verified spots only)
   const patientLesions = useMemo(() => {
     if (!isPatientActive) return [];
     const diskRadius = 1.25;
     const sphereRadius = 1.39;
 
-    // 1. If scan provided detected_lesions with normalized coordinates
-    if (patientResult?.detected_lesions && patientResult.detected_lesions.length > 0) {
-      return patientResult.detected_lesions.map((lesion, idx) => {
-        const x = (lesion.x_norm - 0.5) * (2 * diskRadius);
-        const y = -(lesion.y_norm - 0.5) * (2 * diskRadius);
-        const distSq = x * x + y * y;
-        const z = distSq < sphereRadius * sphereRadius
-          ? -Math.sqrt(Math.max(0.01, sphereRadius * sphereRadius - distSq)) + 0.025
-          : -1.36;
-
-        let quad = 'Central Macular';
-        if (distSq > 0.16 * 0.16) {
-          if (y >= 0 && x >= 0) quad = 'Superior Temporal';
-          else if (y < 0 && x >= 0) quad = 'Inferior Temporal';
-          else if (y >= 0 && x < 0) quad = 'Superior Nasal';
-          else quad = 'Inferior Nasal';
-        }
-
-        const type = lesion.type || (idx % 4 === 0 ? 'exudate' : idx % 3 === 0 ? 'hemorrhage' : 'microaneurysm');
-        const label = lesion.label || (type === 'exudate' ? 'Hard Exudate (Lipid)' : type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm');
-        const color = type === 'exudate' ? '#F59E0B' : type === 'hemorrhage' ? '#991B1B' : '#EF4444';
-        const scale = type === 'hemorrhage' ? 0.038 : type === 'exudate' ? 0.028 : 0.020;
-
-        return {
-          id: `patient-lesion-${idx}`,
-          pos: [x, y, z],
-          type,
-          label,
-          quadrant: quad,
-          x_pct: Math.round(lesion.x_norm * 100),
-          y_pct: Math.round(lesion.y_norm * 100),
-          color,
-          scale
-        };
-      });
+    // Never synthesize fake/assumed spots when a scan has zero detected lesions
+    if (!Array.isArray(patientResult?.detected_lesions) || patientResult.detected_lesions.length === 0) {
+      return [];
     }
 
-    // 2. Synthesize real quadrant-distributed 3D lesions if coordinates weren't stored
-    const synth = [];
-    const quads = patientResult?.quadrant_distribution || {
-      superior_temporal: 4,
-      inferior_temporal: 3,
-      superior_nasal: 2,
-      inferior_nasal: 1
-    };
-    const exudatesCount = patientResult?.exudates_count || 0;
-
-    let seed = 77;
-    const rand = () => {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280;
-    };
-
-    const addQuadLesions = (count, xMin, xMax, yMin, yMax, quadName) => {
-      for (let i = 0; i < count; i++) {
-        const u = xMin + rand() * (xMax - xMin);
-        const v = yMin + rand() * (yMax - yMin);
-        const x = (u - 0.5) * (2 * diskRadius);
-        const y = -(v - 0.5) * (2 * diskRadius);
-        const distSq = x * x + y * y;
-        const z = distSq < sphereRadius * sphereRadius
-          ? -Math.sqrt(Math.max(0.01, sphereRadius * sphereRadius - distSq)) + 0.025
-          : -1.36;
-
-        const type = i % 3 === 0 ? 'hemorrhage' : 'microaneurysm';
-        synth.push({
-          id: `synth-${quadName}-${i}`,
-          pos: [x, y, z],
-          type,
-          label: type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm',
-          quadrant: quadName,
-          x_pct: Math.round(u * 100),
-          y_pct: Math.round(v * 100),
-          color: type === 'hemorrhage' ? '#991B1B' : '#EF4444',
-          scale: type === 'hemorrhage' ? 0.038 : 0.020
-        });
-      }
-    };
-
-    addQuadLesions(quads.superior_temporal || 0, 0.52, 0.90, 0.10, 0.48, 'Superior Temporal');
-    addQuadLesions(quads.inferior_temporal || 0, 0.52, 0.90, 0.52, 0.90, 'Inferior Temporal');
-    addQuadLesions(quads.superior_nasal || 0, 0.10, 0.48, 0.10, 0.48, 'Superior Nasal');
-    addQuadLesions(quads.inferior_nasal || 0, 0.10, 0.48, 0.52, 0.90, 'Inferior Nasal');
-
-    for (let i = 0; i < exudatesCount; i++) {
-      const angle = rand() * Math.PI * 2;
-      const r = 0.08 + rand() * 0.16;
-      const u = 0.5 + Math.cos(angle) * r;
-      const v = 0.5 + Math.sin(angle) * r;
-      const x = (u - 0.5) * (2 * diskRadius);
-      const y = -(v - 0.5) * (2 * diskRadius);
+    return patientResult.detected_lesions.map((lesion, idx) => {
+      const x = (lesion.x_norm - 0.5) * (2 * diskRadius);
+      const y = -(lesion.y_norm - 0.5) * (2 * diskRadius);
       const distSq = x * x + y * y;
       const z = distSq < sphereRadius * sphereRadius
         ? -Math.sqrt(Math.max(0.01, sphereRadius * sphereRadius - distSq)) + 0.025
         : -1.36;
 
-      synth.push({
-        id: `synth-exudate-${i}`,
-        pos: [x, y, z],
-        type: 'exudate',
-        label: 'Hard Exudate (Lipid)',
-        quadrant: 'Central Macular',
-        x_pct: Math.round(u * 100),
-        y_pct: Math.round(v * 100),
-        color: '#F59E0B',
-        scale: 0.028
-      });
-    }
+      let quad = 'Central Macular';
+      if (distSq > 0.16 * 0.16) {
+        if (y >= 0 && x >= 0) quad = 'Superior Temporal';
+        else if (y < 0 && x >= 0) quad = 'Inferior Temporal';
+        else if (y >= 0 && x < 0) quad = 'Superior Nasal';
+        else quad = 'Inferior Nasal';
+      }
 
-    return synth;
+      const type = lesion.type || 'microaneurysm';
+      const label = lesion.label || (type === 'exudate' ? 'Hard Exudate (Lipid)' : type === 'hemorrhage' ? 'Blot Hemorrhage' : 'Microaneurysm');
+      const color = type === 'exudate' ? '#F59E0B' : type === 'hemorrhage' ? '#EF4444' : '#10B981';
+      const scale = type === 'hemorrhage' ? 0.036 : type === 'exudate' ? 0.028 : 0.022;
+
+      return {
+        id: `patient-lesion-${idx}`,
+        pos: [x, y, z],
+        type,
+        label,
+        quadrant: quad,
+        x_pct: Math.round(lesion.x_norm * 100),
+        y_pct: Math.round(lesion.y_norm * 100),
+        color,
+        scale
+      };
+    });
   }, [isPatientActive, patientResult]);
 
   // Textbook Educational Lesions (Used when in textbook mode)
