@@ -603,8 +603,8 @@ function NervousSystem3D({ isSelected, isHovered, isHighlighted, organ, onSelect
       <mesh position={[0, 0.95, -0.06]}>
         <cylinderGeometry args={[0.018, 0.014, 1.75, 16]} />
         <meshStandardMaterial
-          color="#38BDF8"
-          emissive="#38BDF8"
+          color={color}
+          emissive={color}
           emissiveIntensity={isSelected ? 1.6 : isHovered ? 1.1 : 0.6}
           roughness={0.2}
         />
@@ -613,21 +613,21 @@ function NervousSystem3D({ isSelected, isHovered, isHighlighted, organ, onSelect
       {/* Brachial Plexus (Neural branches to arms) */}
       <mesh position={[-0.32, 1.25, 0.02]} rotation={[0, 0, 0.65]}>
         <cylinderGeometry args={[0.010, 0.006, 0.45, 8]} />
-        <meshStandardMaterial color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.5} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
       </mesh>
       <mesh position={[0.32, 1.25, 0.02]} rotation={[0, 0, -0.65]}>
         <cylinderGeometry args={[0.010, 0.006, 0.45, 8]} />
-        <meshStandardMaterial color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.5} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
       </mesh>
 
       {/* Sciatic Nerves (Branching down legs) */}
       <mesh position={[-0.14, -0.65, -0.04]} rotation={[0, 0, -0.16]}>
         <cylinderGeometry args={[0.012, 0.008, 1.1, 8]} />
-        <meshStandardMaterial color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.5} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
       </mesh>
       <mesh position={[0.14, -0.65, -0.04]} rotation={[0, 0, 0.16]}>
         <cylinderGeometry args={[0.012, 0.008, 1.1, 8]} />
-        <meshStandardMaterial color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.5} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
       </mesh>
       {isSelected && <OrganPulseHalo color={color} scale={2.8} />}
     </group>
@@ -965,3 +965,4 @@ export default function HumanBodyModel({
     </group>
   );
 }
+

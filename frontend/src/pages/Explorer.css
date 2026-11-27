@@ -1,71 +1,236 @@
 /* ==========================================================================
-   RETINAFORMER 3D HUMAN ANATOMY EXPLORER
-   Premium Medical-Grade Interactive 3D Anatomy Visualization System
+   RETINAFORMER 3D EXPLORERS STYLESHEET (EYE & BODY ANATOMY)
+   Harmonized with RetinaFormer Medical Platform Design System & Colors
    ========================================================================== */
 
-:root {
-  --anat-bg-base: #060913;
-  --anat-bg-surface: #0b1120;
-  --anat-bg-surface-elevated: #111a2e;
-  --anat-bg-card: rgba(15, 23, 42, 0.78);
-  --anat-bg-overlay: rgba(6, 9, 19, 0.88);
-
-  --anat-border-subtle: rgba(148, 163, 184, 0.12);
-  --anat-border-medium: rgba(148, 163, 184, 0.22);
-  --anat-border-focus: rgba(56, 189, 248, 0.5);
-
-  --anat-text-primary: #f8fafc;
-  --anat-text-secondary: #94a3b8;
-  --anat-text-muted: #64748b;
-  --anat-text-dim: #475569;
-
-  --anat-cyan: #38bdf8;
-  --anat-cyan-glow: rgba(56, 189, 248, 0.25);
-  --anat-blue: #0284c7;
-  --anat-teal: #14b8a6;
-
-  --risk-low: #10b981;
-  --risk-low-bg: rgba(16, 185, 129, 0.12);
-  --risk-low-border: rgba(16, 185, 129, 0.35);
-
-  --risk-moderate: #38bdf8;
-  --risk-moderate-bg: rgba(56, 189, 248, 0.12);
-  --risk-moderate-border: rgba(56, 189, 248, 0.35);
-
-  --risk-high: #f59e0b;
-  --risk-high-bg: rgba(245, 158, 11, 0.14);
-  --risk-high-border: rgba(245, 158, 11, 0.4);
-
-  --risk-critical: #ef4444;
-  --risk-critical-bg: rgba(239, 68, 68, 0.18);
-  --risk-critical-border: rgba(239, 68, 68, 0.5);
-
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Roboto Mono', monospace;
+/* ── 3D Viewport Background Themes ───────────────────────────────────────── */
+.explorer-3d-bg-clinical {
+  background: radial-gradient(circle at 55% 45%, #F0F6FC 0%, #E2E8F0 60%, #CBD5E1 100%);
+  transition: background 0.5s ease;
 }
 
-/* Base Container */
-.anatomy-explorer-root {
+.explorer-3d-bg-hologram {
+  background: radial-gradient(circle at 55% 45%, #0B1B3D 0%, #050B17 80%);
+  transition: background 0.5s ease;
+}
+
+.explorer-3d-bg-xray {
+  background: radial-gradient(circle at 55% 45%, #1E293B 0%, #0F172A 80%);
+  transition: background 0.5s ease;
+}
+
+/* ==========================================================================
+   1. SHARED 3D VIEWPORT FLOATING PILL TOOLBARS & CONTROLS
+   ========================================================================== */
+
+.explorer-top-bar {
+  position: absolute;
+  top: var(--space-4);
+  left: 440px;
+  right: var(--space-6);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  pointer-events: none;
+  flex-wrap: wrap;
+}
+
+.explorer-pill-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-full);
+  padding: 4px;
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  gap: 3px;
+}
+
+.explorer-pill-btn {
+  padding: 6px 14px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.explorer-pill-btn:hover {
+  color: var(--text-primary);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.explorer-pill-btn.active {
+  background: var(--surface-bg);
+  color: var(--accent-primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-light);
+}
+
+.explorer-bottom-bar {
+  position: absolute;
+  bottom: var(--space-6);
+  left: 440px;
+  right: var(--space-6);
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+.explorer-hint-badge {
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border-light);
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}
+
+.explorer-action-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border-light);
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  transition: all var(--transition-fast);
+}
+
+.explorer-action-btn:hover {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lg);
+}
+
+.explorer-action-btn.active {
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 12px var(--accent-primary-glow);
+}
+
+/* ==========================================================================
+   2. EYE EXPLORER PAGE LAYOUT
+   ========================================================================== */
+
+.explorer-page {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  background: var(--surface-bg);
+  z-index: 100;
+  overflow: hidden;
+}
+
+.explorer-canvas-container {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  z-index: 1;
+}
+
+.explorer-canvas-container:active {
+  cursor: grabbing;
+}
+
+.explorer-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.explorer-panel {
+  position: relative;
+  z-index: 10;
+  width: 420px;
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-heavy));
+  -webkit-backdrop-filter: blur(var(--glass-blur-heavy));
+  border-right: 1px solid var(--border-light);
+  padding: var(--space-6);
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  width: 100vw;
-  background-color: var(--anat-bg-base);
-  color: var(--anat-text-primary);
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.explorer-panel::-webkit-scrollbar {
+  width: 5px;
+}
+.explorer-panel::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+}
+
+.explorer-info {
+  background: var(--surface-bg);
+  border: 1px solid var(--border-light);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   3. 3D BODY ANATOMY EXPLORER LAYOUT (PLATFORM HARMONIZED)
+   ========================================================================== */
+
+.anatomy-explorer-root {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-bg);
+  z-index: 100;
   overflow: hidden;
-  position: relative;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-family);
+  color: var(--text-primary);
   user-select: none;
 }
 
-/* --------------------------------------------------------------------------
-   HEADER
-   -------------------------------------------------------------------------- */
-.anatomy-header {
-  height: 56px;
-  background: rgba(11, 17, 32, 0.95);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--anat-border-subtle);
+/* Sub-Header Bar (Cleanly integrated right beneath platform header) */
+.anatomy-subbar {
+  height: 48px;
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -74,86 +239,85 @@
   flex-shrink: 0;
 }
 
-.anatomy-header-left {
+.anatomy-subbar-left {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .anatomy-back-link {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--anat-border-subtle);
-  color: var(--anat-text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: all var(--transition-fast);
   cursor: pointer;
 }
 
 .anatomy-back-link:hover {
-  background: rgba(56, 189, 248, 0.1);
-  color: var(--anat-cyan);
-  border-color: rgba(56, 189, 248, 0.3);
+  background: var(--surface-hover);
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
-.anatomy-header-title-block {
+.anatomy-subbar-title-block {
   display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.anatomy-header-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--anat-text-primary);
-  letter-spacing: -0.01em;
+.anatomy-subbar-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--text-primary);
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
-.anatomy-header-badge {
+.anatomy-subbar-badge {
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-  background: rgba(56, 189, 248, 0.12);
-  color: var(--anat-cyan);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: var(--radius-sm);
+  background: var(--accent-primary-subtle);
+  color: var(--accent-primary);
+  border: 1px solid var(--accent-primary-glow);
 }
 
-.anatomy-header-center {
+.anatomy-subbar-center {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
 }
 
 .patient-linkage-pill {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 0.85rem;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid var(--anat-border-medium);
-  border-radius: 9999px;
-  font-size: 0.78rem;
+  gap: 0.55rem;
+  padding: 0.3rem 0.85rem;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  box-shadow: var(--shadow-xs);
 }
 
 .patient-pulse-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f59e0b;
-  box-shadow: 0 0 8px #f59e0b;
+  background: var(--accent-primary);
+  box-shadow: 0 0 8px var(--accent-primary);
   animation: anatDotPulse 2s infinite ease-in-out;
 }
 
@@ -163,59 +327,56 @@
 }
 
 .patient-linkage-meta {
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
 }
 
 .patient-linkage-meta strong {
-  color: var(--anat-text-primary);
+  color: var(--text-primary);
 }
 
-.anatomy-header-right {
+.anatomy-subbar-right {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .anatomy-action-btn-header {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border-radius: 6px;
+  padding: 0.35rem 0.8rem;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-full);
   cursor: pointer;
-  transition: all 0.2s ease;
-  border: 1px solid transparent;
+  transition: all var(--transition-fast);
   text-decoration: none;
+  border: 1px solid transparent;
 }
 
 .anatomy-action-btn-header.secondary {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--anat-border-subtle);
-  color: var(--anat-text-secondary);
+  background: var(--surface-raised);
+  border-color: var(--border-light);
+  color: var(--text-secondary);
 }
 
 .anatomy-action-btn-header.secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--anat-text-primary);
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
 .anatomy-action-btn-header.primary {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-  color: #fff;
-  border-color: rgba(56, 189, 248, 0.4);
-  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.3);
+  background: var(--gradient-brand);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px var(--accent-primary-glow);
 }
 
 .anatomy-action-btn-header.primary:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.45);
+  opacity: 0.95;
+  box-shadow: 0 4px 12px var(--accent-primary-glow);
 }
 
-/* --------------------------------------------------------------------------
-   WORKSPACE LAYOUT (3-Column Desktop Grid)
-   -------------------------------------------------------------------------- */
+/* 3-Column Workspace Grid */
 .anatomy-workspace {
   flex: 1;
   display: grid;
@@ -225,12 +386,12 @@
   position: relative;
 }
 
-/* --------------------------------------------------------------------------
-   LEFT SIDEBAR: SYSTEM NAVIGATION & LAYERS
-   -------------------------------------------------------------------------- */
+/* LEFT SIDEBAR: System Navigation & Layers */
 .anatomy-nav-sidebar {
-  background: rgba(11, 17, 32, 0.92);
-  border-right: 1px solid var(--anat-border-subtle);
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-heavy));
+  -webkit-backdrop-filter: blur(var(--glass-blur-heavy));
+  border-right: 1px solid var(--border-light);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -243,18 +404,12 @@
 .anatomy-nav-sidebar::-webkit-scrollbar {
   width: 5px;
 }
-.anatomy-nav-sidebar::-webkit-scrollbar-track {
-  background: transparent;
-}
 .anatomy-nav-sidebar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.1);
   border-radius: 4px;
 }
-.anatomy-nav-sidebar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
 
-/* Search bar */
+/* Search Box */
 .anatomy-search-box {
   position: relative;
   width: 100%;
@@ -263,19 +418,20 @@
 .anatomy-search-input {
   width: 100%;
   padding: 0.55rem 0.75rem 0.55rem 2.1rem;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid var(--anat-border-subtle);
-  border-radius: 7px;
-  color: var(--anat-text-primary);
-  font-size: 0.8125rem;
-  transition: all 0.2s ease;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  transition: all var(--transition-fast);
   box-sizing: border-box;
 }
 
 .anatomy-search-input:focus {
   outline: none;
-  border-color: var(--anat-cyan);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-primary-glow);
+  background: var(--surface-bg);
 }
 
 .anatomy-search-icon {
@@ -283,7 +439,7 @@
   left: 0.65rem;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   pointer-events: none;
 }
 
@@ -292,7 +448,7 @@
   right: 0.65rem;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   font-size: 1.1rem;
   cursor: pointer;
   background: none;
@@ -301,28 +457,25 @@
   line-height: 1;
 }
 
-.anatomy-search-clear:hover {
-  color: var(--anat-text-primary);
-}
-
 /* Section Headings */
 .anatomy-section-title {
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-weight: 700;
-  color: var(--anat-text-muted);
+  font-weight: var(--weight-bold);
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .anatomy-count-badge {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--anat-text-secondary);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
   font-size: 0.6875rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: 4px;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
 }
 
 /* System Category Filter Pills */
@@ -335,37 +488,37 @@
 .anatomy-system-btn {
   padding: 0.32rem 0.65rem;
   font-size: 0.75rem;
-  font-weight: 500;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--anat-border-subtle);
-  color: var(--anat-text-secondary);
+  font-weight: var(--weight-medium);
+  border-radius: var(--radius-full);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: all var(--transition-fast);
   display: flex;
   align-items: center;
   gap: 0.4rem;
 }
 
 .anatomy-system-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--anat-text-primary);
-  border-color: var(--anat-border-medium);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-default);
 }
 
 .anatomy-system-btn.active {
-  background: rgba(56, 189, 248, 0.16);
-  color: var(--anat-cyan);
-  border-color: rgba(56, 189, 248, 0.45);
-  font-weight: 600;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
+  background: var(--accent-primary-subtle);
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: 0 0 8px var(--accent-primary-glow);
 }
 
 /* Layer Control Box */
 .anatomy-layers-panel {
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid var(--anat-border-subtle);
-  border-radius: 8px;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
   padding: 0.75rem;
   display: flex;
   flex-direction: column;
@@ -384,13 +537,13 @@
   align-items: center;
   gap: 0.45rem;
   font-size: 0.78rem;
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
 }
 
 .anatomy-layer-checkbox {
-  accent-color: var(--anat-cyan);
+  accent-color: var(--accent-primary);
   cursor: pointer;
 }
 
@@ -403,7 +556,7 @@
 
 .anatomy-layer-slider {
   width: 100%;
-  accent-color: var(--anat-cyan);
+  accent-color: var(--accent-primary);
   height: 4px;
   cursor: pointer;
 }
@@ -411,7 +564,7 @@
 .anatomy-layer-opacity-val {
   font-size: 0.6875rem;
   font-family: var(--font-mono);
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   width: 26px;
   text-align: right;
 }
@@ -428,27 +581,27 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 0.65rem;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-light);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: all var(--transition-fast);
   width: 100%;
 }
 
 .anatomy-organ-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--anat-border-subtle);
+  background: var(--surface-hover);
+  border-color: var(--border-default);
 }
 
 .anatomy-organ-item.selected {
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.45);
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.12);
+  background: var(--accent-primary-subtle);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 10px var(--accent-primary-glow);
 }
 
 .anatomy-organ-item.next-risk {
-  border-left: 3px solid #f97316;
+  border-left: 3px solid var(--grade-3);
 }
 
 .anatomy-organ-dot {
@@ -461,47 +614,44 @@
 
 .anatomy-organ-item-name {
   font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--anat-text-primary);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
   line-height: 1.2;
 }
 
 .anatomy-organ-item-latin {
   font-size: 0.6875rem;
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   font-style: italic;
 }
 
 .anatomy-badge-next {
   font-size: 0.625rem;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
   padding: 0.12rem 0.35rem;
   border-radius: 3px;
-  background: rgba(249, 115, 22, 0.15);
-  color: #fdba74;
-  border: 1px solid rgba(249, 115, 22, 0.4);
+  background: var(--grade-3-bg);
+  color: var(--grade-3);
+  border: 1px solid var(--grade-3-border);
 }
 
 .anatomy-badge-risk {
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   padding: 0.12rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-family: var(--font-mono);
   border: 1px solid transparent;
 }
 
-/* --------------------------------------------------------------------------
-   CENTER: 3D VIEWPORT (DOMINANT CENTERPIECE)
-   -------------------------------------------------------------------------- */
+/* CENTER: 3D VIEWPORT */
 .anatomy-viewport-center {
   position: relative;
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at 50% 45%, #0d1527 0%, #060913 70%, #03050a 100%);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -517,13 +667,13 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  background: rgba(11, 17, 32, 0.85);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
   padding: 0.35rem 0.6rem;
-  border-radius: 30px;
-  border: 1px solid var(--anat-border-subtle);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-md);
   max-width: 90%;
   overflow-x: auto;
 }
@@ -539,27 +689,28 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.32rem 0.65rem;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   background: transparent;
   border: 1px solid transparent;
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: all var(--transition-fast);
   white-space: nowrap;
 }
 
 .anatomy-toolbar-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--anat-text-primary);
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text-primary);
 }
 
 .anatomy-toolbar-btn.active {
-  background: rgba(56, 189, 248, 0.18);
-  color: var(--anat-cyan);
-  border-color: rgba(56, 189, 248, 0.4);
-  font-weight: 600;
+  background: var(--surface-bg);
+  color: var(--accent-primary);
+  border-color: var(--border-light);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Bottom Floating Viewport Toolbar */
@@ -579,13 +730,14 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  background: rgba(11, 17, 32, 0.78);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--anat-border-subtle);
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border-light);
   padding: 0.35rem 0.75rem;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   font-size: 0.71875rem;
-  color: var(--anat-text-muted);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
 .anatomy-action-btn {
@@ -596,23 +748,25 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(11, 17, 32, 0.85);
-  border: 1px solid var(--anat-border-subtle);
-  color: var(--anat-text-secondary);
+  background: var(--glass-bg-heavy);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--transition-fast);
+  box-shadow: var(--shadow-sm);
 }
 
 .anatomy-action-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--anat-text-primary);
-  border-color: var(--anat-border-medium);
+  background: var(--surface-bg);
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
 .anatomy-action-btn.active {
-  background: rgba(56, 189, 248, 0.2);
-  color: var(--anat-cyan);
-  border-color: rgba(56, 189, 248, 0.5);
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 10px var(--accent-primary-glow);
 }
 
 /* Bottom Legend Bar */
@@ -622,9 +776,9 @@
   left: 0;
   right: 0;
   z-index: 15;
-  background: rgba(6, 9, 19, 0.94);
-  backdrop-filter: blur(10px);
-  border-top: 1px solid var(--anat-border-subtle);
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur));
+  border-top: 1px solid var(--border-light);
   padding: 0.45rem 1.25rem;
   display: flex;
   align-items: center;
@@ -637,7 +791,7 @@
   align-items: center;
   gap: 0.4rem;
   font-size: 0.71875rem;
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
 }
 
 .anatomy-legend-bullet {
@@ -647,12 +801,12 @@
   display: inline-block;
 }
 
-/* --------------------------------------------------------------------------
-   RIGHT SIDEBAR: CLINICAL DOSSIER & ORGAN INFO PANEL
-   -------------------------------------------------------------------------- */
+/* RIGHT SIDEBAR: Clinical Dossier */
 .anatomy-dossier-panel {
-  background: rgba(11, 17, 32, 0.94);
-  border-left: 1px solid var(--anat-border-subtle);
+  background: var(--glass-bg-heavy);
+  backdrop-filter: blur(var(--glass-blur-heavy));
+  -webkit-backdrop-filter: blur(var(--glass-blur-heavy));
+  border-left: 1px solid var(--border-light);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -665,35 +819,29 @@
 .anatomy-dossier-panel::-webkit-scrollbar {
   width: 5px;
 }
-.anatomy-dossier-panel::-webkit-scrollbar-track {
-  background: transparent;
-}
 .anatomy-dossier-panel::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.1);
   border-radius: 4px;
 }
-.anatomy-dossier-panel::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
 
-/* Header & Organ Info */
 .anatomy-dossier-header {
-  border-bottom: 1px solid var(--anat-border-subtle);
+  border-bottom: 1px solid var(--border-light);
   padding-bottom: 1rem;
 }
 
 .anatomy-dossier-latin {
   font-size: 0.75rem;
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   font-style: italic;
   margin-bottom: 0.15rem;
 }
 
 .anatomy-dossier-title {
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: var(--weight-bold);
   letter-spacing: -0.015em;
   margin: 0 0 0.35rem 0;
+  color: var(--text-primary);
 }
 
 .anatomy-dossier-system-tag {
@@ -703,14 +851,14 @@
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-weight: 700;
-  color: var(--anat-cyan);
+  font-weight: var(--weight-bold);
+  color: var(--accent-primary);
 }
 
 .anatomy-dossier-icon-box {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   display: flex;
   align-items: center;
@@ -718,13 +866,13 @@
   flex-shrink: 0;
 }
 
-/* Risk Assessment Card inside Dossier */
 .anatomy-risk-card {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   padding: 0.85rem;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--shadow-xs);
 }
 
 .anatomy-risk-metric {
@@ -739,7 +887,7 @@
   align-items: center;
   gap: 0.4rem;
   font-size: 0.71875rem;
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
 }
 
 .anatomy-next-vulnerable-notice {
@@ -747,15 +895,14 @@
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.55rem 0.75rem;
-  border-radius: 6px;
-  background: rgba(249, 115, 22, 0.12);
-  border: 1px solid rgba(249, 115, 22, 0.35);
+  border-radius: var(--radius-sm);
+  background: var(--grade-3-bg);
+  border: 1px solid var(--grade-3-border);
   font-size: 0.75rem;
-  color: #fdba74;
+  color: var(--grade-3);
   line-height: 1.35;
 }
 
-/* Dossier Content Sections */
 .anatomy-dossier-body {
   display: flex;
   flex-direction: column;
@@ -763,32 +910,32 @@
 }
 
 .anatomy-dossier-section {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--anat-border-subtle);
-  border-radius: 8px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
   padding: 0.85rem;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  box-shadow: var(--shadow-xs);
 }
 
 .anatomy-section-heading {
   font-size: 0.71875rem;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   margin: 0;
 }
 
 .anatomy-section-text {
   font-size: 0.8125rem;
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
   line-height: 1.45;
   margin: 0;
 }
 
-/* Biomarker Chips */
 .anatomy-biomarker-chips {
   display: flex;
   flex-wrap: wrap;
@@ -797,15 +944,14 @@
 
 .anatomy-biomarker-chip {
   padding: 0.25rem 0.55rem;
-  background: rgba(56, 189, 248, 0.08);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 4px;
+  background: var(--accent-primary-subtle);
+  border: 1px solid var(--accent-primary-glow);
+  border-radius: var(--radius-sm);
   font-size: 0.71875rem;
-  color: var(--anat-cyan);
-  font-weight: 500;
+  color: var(--accent-primary);
+  font-weight: var(--weight-medium);
 }
 
-/* Verification List */
 .anatomy-verification-list {
   list-style: none;
   padding: 0;
@@ -820,40 +966,41 @@
   align-items: flex-start;
   gap: 0.5rem;
   font-size: 0.78rem;
-  color: var(--anat-text-secondary);
+  color: var(--text-secondary);
   line-height: 1.35;
 }
 
 .anatomy-target-levels {
   font-size: 0.71875rem;
-  color: var(--anat-text-muted);
+  color: var(--text-secondary);
   line-height: 1.35;
   padding: 0.4rem 0.6rem;
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: 4px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
 }
 
-/* Educational Disclaimer in Dossier */
 .anatomy-medical-disclaimer {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
   font-size: 0.6875rem;
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   line-height: 1.35;
   padding: 0.6rem;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--anat-border-subtle);
-  border-radius: 6px;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
 }
 
-/* --------------------------------------------------------------------------
-   MOBILE CONTROLS & RESPONSIVENESS
-   -------------------------------------------------------------------------- */
+/* ==========================================================================
+   4. MOBILE RESPONSIVENESS (<900px)
+   ========================================================================== */
+
 .mobile-view-tabs {
   display: none;
-  background: rgba(11, 17, 32, 0.95);
-  border-bottom: 1px solid var(--anat-border-subtle);
+  background: var(--glass-bg-heavy);
+  border-bottom: 1px solid var(--border-light);
   padding: 0.35rem 0.5rem;
   gap: 0.35rem;
   z-index: 35;
@@ -863,20 +1010,20 @@
   flex: 1;
   padding: 0.45rem 0.5rem;
   font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 6px;
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-md);
   background: transparent;
   border: 1px solid transparent;
-  color: var(--anat-text-muted);
+  color: var(--text-muted);
   cursor: pointer;
   text-align: center;
-  transition: all 0.15s ease;
+  transition: all var(--transition-fast);
 }
 
 .mobile-tab-btn.active {
-  background: rgba(56, 189, 248, 0.15);
-  color: var(--anat-cyan);
-  border-color: rgba(56, 189, 248, 0.35);
+  background: var(--accent-primary-subtle);
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
 @media (max-width: 1080px) {
@@ -924,5 +1071,33 @@
 
   .anatomy-bottom-toolbar {
     bottom: 3.5rem;
+  }
+
+  .explorer-page {
+    flex-direction: column;
+  }
+  .explorer-canvas-container {
+    height: 52vh;
+    position: relative;
+  }
+  .explorer-panel {
+    width: 100%;
+    height: 48vh;
+    border-right: none;
+    border-top: 1px solid var(--border-light);
+  }
+  .explorer-top-bar {
+    top: var(--space-2);
+    left: var(--space-2);
+    right: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .explorer-bottom-bar {
+    bottom: var(--space-2);
+    left: var(--space-2);
+    right: var(--space-2);
+  }
+  .explorer-hint-badge {
+    display: none;
   }
 }

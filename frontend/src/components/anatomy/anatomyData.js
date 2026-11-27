@@ -5,14 +5,14 @@
  */
 
 export const BODY_SYSTEMS = [
-  { id: 'all', name: 'All Body Systems', icon: 'Sparkles', color: '#38BDF8' },
-  { id: 'cardiovascular', name: 'Cardiovascular System', icon: 'Heart', color: '#F43F5E' },
+  { id: 'all', name: 'All Body Systems', icon: 'Sparkles', color: '#059669' },
+  { id: 'cardiovascular', name: 'Cardiovascular System', icon: 'Heart', color: '#EF4444' },
   { id: 'renal', name: 'Renal / Nephric System', icon: 'CircleDot', color: '#F59E0B' },
-  { id: 'nervous', name: 'Nervous & Cerebrovascular', icon: 'Brain', color: '#818CF8' },
-  { id: 'metabolic', name: 'Metabolic & Endocrine', icon: 'Zap', color: '#FBBF24' },
-  { id: 'respiratory', name: 'Respiratory System', icon: 'Wind', color: '#38BDF8' },
-  { id: 'digestive', name: 'Digestive & Enteric System', icon: 'Activity', color: '#FB923C' },
-  { id: 'musculoskeletal', name: 'Musculoskeletal & Extremities', icon: 'Footprints', color: '#34D399' }
+  { id: 'nervous', name: 'Nervous & Cerebrovascular', icon: 'Brain', color: '#4F46E5' },
+  { id: 'metabolic', name: 'Metabolic & Endocrine', icon: 'Zap', color: '#D97706' },
+  { id: 'respiratory', name: 'Respiratory System', icon: 'Wind', color: '#0D9488' },
+  { id: 'digestive', name: 'Digestive & Enteric System', icon: 'Activity', color: '#EA580C' },
+  { id: 'musculoskeletal', name: 'Musculoskeletal & Extremities', icon: 'Footprints', color: '#10B981' }
 ];
 
 export const ANATOMICAL_LAYERS = [
@@ -40,8 +40,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'nervous',
     position: [0.0, 2.12, 0.08],
     cameraPreset: { position: [0.0, 2.15, 2.4], target: [0.0, 2.12, 0.08] },
-    color: '#818CF8',
-    glowColor: '#A5B4FC',
+    color: '#4F46E5',
+    glowColor: '#6366F1',
     functionSummary: 'Coordinates executive cognitive function, autonomic regulation, motor control, and sensory integration through 100 billion neurons perfused by the internal carotid and vertebrobasilar arteries.',
     associatedRetinalBiomarkers: [
       'Retinal arteriolar narrowing & focal attenuation',
@@ -99,8 +99,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'nervous',
     position: [0.0, 1.90, 0.25],
     cameraPreset: { position: [0.0, 1.92, 2.0], target: [0.0, 1.90, 0.25] },
-    color: '#06D6A0',
-    glowColor: '#6EE7B7',
+    color: '#059669',
+    glowColor: '#10B981',
     functionSummary: 'Photoreceptor transduction of visual field through neural retina; direct, non-invasive optical window into terminal human precapillary arterioles, capillaries, and postcapillary venules.',
     associatedRetinalBiomarkers: [
       'Microaneurysms (pericyte loss)',
@@ -138,8 +138,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'cardiovascular',
     position: [-0.10, 1.12, 0.22],
     cameraPreset: { position: [-0.20, 1.15, 2.6], target: [-0.10, 1.12, 0.22] },
-    color: '#F43F5E',
-    glowColor: '#FDA4AF',
+    color: '#EF4444',
+    glowColor: '#F87171',
     functionSummary: 'Four-chambered muscular central pump distributing 5 L/min of blood throughout the systemic circulation via coronary perfusion and left ventricular systolic output.',
     associatedRetinalBiomarkers: [
       'Proliferative DR (NVD/NVE)',
@@ -195,8 +195,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'respiratory',
     position: [0.0, 1.15, 0.16],
     cameraPreset: { position: [0.0, 1.20, 2.8], target: [0.0, 1.15, 0.16] },
-    color: '#38BDF8',
-    glowColor: '#7DD3FC',
+    color: '#0D9488',
+    glowColor: '#14B8A6',
     functionSummary: 'Facilitates gas exchange across 300 million alveoli perfused by a continuous microvascular capillary network sharing basement membrane structures with retinal capillaries.',
     associatedRetinalBiomarkers: [
       'Alveolar-capillary permeability changes',
@@ -288,8 +288,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'metabolic',
     position: [0.22, 0.72, 0.20],
     cameraPreset: { position: [0.35, 0.75, 2.5], target: [0.22, 0.72, 0.20] },
-    color: '#B45309',
-    glowColor: '#D97706',
+    color: '#EA580C',
+    glowColor: '#F97316',
     functionSummary: 'Largest internal organ; central metabolic orchestrator of gluconeogenesis, glycogen storage, VLDL lipid synthesis, albumin production, and detoxification.',
     associatedRetinalBiomarkers: [
       'Elevated circulating apolipoprotein B-laden hard exudates',
@@ -360,8 +360,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'metabolic',
     position: [-0.05, 0.52, 0.14],
     cameraPreset: { position: [-0.10, 0.55, 2.3], target: [-0.05, 0.52, 0.14] },
-    color: '#FCD34D',
-    glowColor: '#FDE68A',
+    color: '#D97706',
+    glowColor: '#F59E0B',
     functionSummary: 'Dual exocrine and endocrine gland; beta cells synthesize insulin in response to plasma glucose, while alpha cells secrete glucagon to maintain systemic normoglycemia.',
     associatedRetinalBiomarkers: [
       'Persistent hyperglycemia-mediated advanced glycation end-products (AGEs)',
@@ -395,8 +395,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'digestive',
     position: [0.0, 0.15, 0.20],
     cameraPreset: { position: [0.0, 0.20, 2.6], target: [0.0, 0.15, 0.20] },
-    color: '#F472B6',
-    glowColor: '#FBCFE8',
+    color: '#F97316',
+    glowColor: '#FB923C',
     functionSummary: '6 meters of small bowel nutrient absorption plus large bowel microbial fermentation, water resorption, and systemic incretin hormone (GLP-1, GIP) release.',
     associatedRetinalBiomarkers: [
       'Endotoxin / lipopolysaccharide (LPS) translocated inflammation',
@@ -430,8 +430,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'cardiovascular',
     position: [0.0, 0.0, 0.18],
     cameraPreset: { position: [0.0, 0.0, 3.8], target: [0.0, 0.0, 0.18] },
-    color: '#D946EF',
-    glowColor: '#E879F9',
+    color: '#0284C7',
+    glowColor: '#38BDF8',
     functionSummary: 'Over 60,000 miles of arteries, arterioles, capillaries, venules, and veins lined by a monolayer of active endothelial cells regulating vascular tone, hemostasis, and permeability.',
     associatedRetinalBiomarkers: [
       'Diffuse multi-quadrant microaneurysm distribution',
@@ -476,8 +476,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'nervous',
     position: [0.55, 0.50, 0.15],
     cameraPreset: { position: [0.55, 0.50, 2.5], target: [0.55, 0.50, 0.15] },
-    color: '#00B4D8',
-    glowColor: '#38BDF8',
+    color: '#3B82F6',
+    glowColor: '#60A5FA',
     functionSummary: 'Afferent and efferent neural network transducing motor commands, protective touch, vibration, thermal sensation, and autonomic innervation throughout the body.',
     associatedRetinalBiomarkers: [
       'Early focal microaneurysms with preserved fovea',
@@ -533,8 +533,8 @@ export const ANATOMICAL_ORGANS = [
     systemId: 'musculoskeletal',
     position: [0.22, -2.15, 0.22],
     cameraPreset: { position: [0.22, -2.10, 2.8], target: [0.22, -2.15, 0.22] },
-    color: '#34D399',
-    glowColor: '#6EE7B7',
+    color: '#10B981',
+    glowColor: '#34D399',
     functionSummary: 'Distal musculoskeletal structure supporting upright bipedal ambulation; terminal vascular bed subjected to maximal hydrostatic pressure column and shear friction.',
     associatedRetinalBiomarkers: [
       'Inferior quadrant retinal capillary stasis / microaneurysm pooling',
@@ -586,3 +586,4 @@ export const ANATOMICAL_ORGANS = [
     }
   }
 ];
+

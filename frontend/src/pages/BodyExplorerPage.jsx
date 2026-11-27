@@ -214,9 +214,9 @@ export default function BodyExplorerPage() {
 
   return (
     <div className="anatomy-explorer-root">
-      {/* ── 1. Top Clinical Navigation Header ── */}
-      <header className="anatomy-header">
-        <div className="anatomy-header-left">
+      {/* ── 1. Top Clinical Navigation Sub-Bar ── */}
+      <div className="anatomy-subbar">
+        <div className="anatomy-subbar-left">
           <button
             className="anatomy-back-link"
             onClick={() => navigate(hasPatientData ? '/result' : '/')}
@@ -226,17 +226,17 @@ export default function BodyExplorerPage() {
             <span>{hasPatientData ? 'Retinal Report' : 'Back'}</span>
           </button>
 
-          <div className="anatomy-header-title-block">
-            <h1 className="anatomy-header-title">
-              <Activity size={17} style={{ color: 'var(--anat-cyan)' }} />
+          <div className="anatomy-subbar-title-block">
+            <h1 className="anatomy-subbar-title">
+              <Activity size={17} style={{ color: 'var(--accent-primary)' }} />
               <span>RetinaFormer 3D Body Anatomy</span>
             </h1>
-            <span className="anatomy-header-badge">Clinical Grade</span>
+            <span className="anatomy-subbar-badge">Clinical Grade</span>
           </div>
         </div>
 
         {/* Center: Linked Retinal Scan Status */}
-        <div className="anatomy-header-center">
+        <div className="anatomy-subbar-center">
           <div className="patient-linkage-pill">
             <span className="patient-pulse-dot" />
             <span className="patient-linkage-meta">
@@ -252,7 +252,7 @@ export default function BodyExplorerPage() {
         </div>
 
         {/* Right: Quick Action Links */}
-        <div className="anatomy-header-right">
+        <div className="anatomy-subbar-right">
           {hasPatientData && (
             <button
               className="anatomy-action-btn-header secondary"
@@ -273,7 +273,7 @@ export default function BodyExplorerPage() {
             <span>Find Specialists</span>
           </button>
         </div>
-      </header>
+      </div>
 
       {/* ── Mobile View Tabs (<900px) ── */}
       <div className="mobile-view-tabs">

@@ -59,19 +59,19 @@ function AnatomyLoadingFallback() {
     <Html center>
       <div
         style={{
-          background: 'rgba(7, 11, 20, 0.90)',
-          border: '1px solid rgba(56, 189, 248, 0.4)',
+          background: 'rgba(255, 255, 255, 0.95)',
+          border: '1px solid var(--border-light)',
           backdropFilter: 'blur(16px)',
           padding: '16px 28px',
           borderRadius: '16px',
-          color: '#F8FAFC',
+          color: 'var(--text-primary)',
           fontSize: '13px',
           fontWeight: 600,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           gap: '12px',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 20px rgba(56, 189, 248, 0.25)',
+          boxShadow: 'var(--shadow-lg)',
           whiteSpace: 'nowrap',
         }}
       >
@@ -79,8 +79,8 @@ function AnatomyLoadingFallback() {
           style={{
             width: 28,
             height: 28,
-            border: '3px solid rgba(56, 189, 248, 0.2)',
-            borderTopColor: '#38BDF8',
+            border: '3px solid rgba(5, 150, 105, 0.2)',
+            borderTopColor: '#059669',
             borderRadius: '50%',
             animation: 'spin 1s linear infinite',
           }}
@@ -126,7 +126,7 @@ export default function AnatomyModel3D({
         <ambientLight intensity={renderMode === 'hologram' ? 0.4 : 0.65} color="#E0F2FE" />
         <directionalLight position={[4, 6, 6]} intensity={1.3} color="#FFFFFF" castShadow />
         <directionalLight position={[-4, 3, 4]} intensity={0.8} color="#BAE6FD" />
-        <directionalLight position={[0, 4, -5]} intensity={0.65} color="#38BDF8" />
+        <directionalLight position={[0, 4, -5]} intensity={0.65} color="#0284C7" />
         <pointLight position={[0, 0, 3.5]} intensity={0.4} color="#0284C7" />
 
         <Suspense fallback={<AnatomyLoadingFallback />}>
@@ -180,3 +180,4 @@ export default function AnatomyModel3D({
     </div>
   );
 }
+

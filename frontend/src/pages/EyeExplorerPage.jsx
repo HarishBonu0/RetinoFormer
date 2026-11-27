@@ -32,12 +32,12 @@ import EyeModel3D from '../components/EyeModel3D';
 import './Explorer.css';
 
 const EYE_PARTS = [
-  { key: 'cornea', position: [0.0, 0.0, 1.85], color: '#38BDF8' },
-  { key: 'lens', position: [0.0, 0.0, 1.05], color: '#06D6A0' },
-  { key: 'vitreous', position: [0.6, 0.4, 0.3], color: '#818CF8' },
+  { key: 'cornea', position: [0.0, 0.0, 1.85], color: '#0284C7' },
+  { key: 'lens', position: [0.0, 0.0, 1.05], color: '#059669' },
+  { key: 'vitreous', position: [0.6, 0.4, 0.3], color: '#4F46E5' },
   { key: 'retina', position: [0.8, 0.8, -1.0], color: '#EF4444' },
   { key: 'macula', position: [-0.2, 0.0, -1.45], color: '#F59E0B' },
-  { key: 'optic_nerve', position: [0.55, 0.0, -1.95], color: '#FBBF24' },
+  { key: 'optic_nerve', position: [0.55, 0.0, -1.95], color: '#EA580C' },
   { key: 'blood_vessels', position: [0.7, -0.6, -0.9], color: '#DC2626' },
 ];
 

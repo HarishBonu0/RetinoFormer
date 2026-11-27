@@ -113,24 +113,24 @@ function EyePartMarker({ part, isSelected, onClick, onHover, hovered, label }) {
       </mesh>
 
       {(isSelected || isHovered) && (
-        <Html position={[0, 0.18, 0]} center distanceFactor={8} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, 0.18, 0]} center style={{ pointerEvents: 'none' }}>
           <div style={{
-            background: 'rgba(15, 23, 42, 0.92)',
+            background: 'rgba(15, 23, 42, 0.90)',
             backdropFilter: 'blur(8px)',
             color: '#FFFFFF',
-            padding: '5px 12px',
-            borderRadius: '16px',
+            padding: '4px 10px',
+            borderRadius: '14px',
             fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '0.02em',
+            fontWeight: 600,
+            letterSpacing: '0.01em',
             whiteSpace: 'nowrap',
-            boxShadow: `0 4px 16px ${part.color}66`,
+            boxShadow: `0 4px 14px ${part.color}50`,
             border: `1.5px solid ${part.color}`,
             display: 'flex',
             alignItems: 'center',
             gap: '6px'
           }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: part.color }} />
+            <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: part.color }} />
             {label}
           </div>
         </Html>
@@ -692,7 +692,7 @@ function AnatomicalEyeGlobe({
                 </mesh>
 
                 {isHovered && (
-                  <Html position={[0, 0.08, 0]} center distanceFactor={6} style={{ pointerEvents: 'none' }}>
+                  <Html position={[0, 0.08, 0]} center style={{ pointerEvents: 'none' }}>
                     <div style={{
                       background: 'rgba(15, 23, 42, 0.95)',
                       backdropFilter: 'blur(8px)',

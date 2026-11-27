@@ -38,7 +38,7 @@ export default function OrganInformationPanel({
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
           <div>
             <div className="anatomy-dossier-latin">{organ.latinName}</div>
-            <h2 className="anatomy-dossier-title" style={{ color: '#F8FAFC' }}>
+            <h2 className="anatomy-dossier-title" style={{ color: 'var(--text-primary)' }}>
               {organ.name}
             </h2>
             <div className="anatomy-dossier-system-tag">
@@ -64,8 +64,8 @@ export default function OrganInformationPanel({
         <div
           className="anatomy-risk-card mt-3"
           style={{
-            borderColor: `${organ.color}50`,
-            background: `linear-gradient(135deg, ${organ.color}15 0%, rgba(7, 11, 20, 0.75) 100%)`,
+            borderColor: `${organ.color}40`,
+            background: `linear-gradient(135deg, ${organ.color}14 0%, var(--surface-bg) 100%)`,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
@@ -89,7 +89,7 @@ export default function OrganInformationPanel({
 
           {probPercent !== null && (
             <div className="anatomy-risk-metric">
-              <div style={{ fontSize: '26px', fontWeight: 800, color: '#F8FAFC', lineHeight: 1 }}>
+              <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
                 {probPercent}%
               </div>
               <div className="text-xs text-muted" style={{ lineHeight: 1.2 }}>
@@ -185,3 +185,4 @@ export default function OrganInformationPanel({
     </div>
   );
 }
+

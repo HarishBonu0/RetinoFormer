@@ -16,11 +16,11 @@ export default function AnatomicalLegend({ hasPatientData, diagnosedGrade, patie
             <span>Low / Preserved</span>
           </div>
           <div className="anatomy-legend-item">
-            <span className="anatomy-legend-bullet" style={{ backgroundColor: '#38BDF8' }} />
+            <span className="anatomy-legend-bullet" style={{ backgroundColor: '#F59E0B' }} />
             <span>Moderate Risk</span>
           </div>
           <div className="anatomy-legend-item">
-            <span className="anatomy-legend-bullet" style={{ backgroundColor: '#F59E0B' }} />
+            <span className="anatomy-legend-bullet" style={{ backgroundColor: '#EA580C' }} />
             <span>High Risk</span>
           </div>
           <div className="anatomy-legend-item">
@@ -41,3 +41,4 @@ export default function AnatomicalLegend({ hasPatientData, diagnosedGrade, patie
     </div>
   );
 }
+
