@@ -1,3 +1,0 @@
-"""
-Paths module for RetinaFormer.
-"""

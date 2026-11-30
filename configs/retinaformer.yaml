@@ -1,0 +1,19 @@
+# RetinaFormer Hybrid Architecture Configuration
+vit:
+  backbone: vit_base_patch16_224
+  feature_dim: 768
+  pretrained: false
+
+feature_selector:
+  in_features: 768
+  out_features: 8
+
+quantum:
+  n_qubits: 8
+  n_layers: 4
+  encoding: AngleEmbedding_Y
+  ansatz: StronglyEntanglingLayers
+  device: default.qubit
+
+classifier:
+  num_classes: 5

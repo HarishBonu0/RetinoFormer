@@ -1,3 +1,0 @@
-"""
-Optimizer module for RetinaFormer.
-"""

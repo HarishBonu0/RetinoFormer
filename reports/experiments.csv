@@ -1,3 +1,0 @@
-experiment_id,timestamp,model_version,architecture,dataset,seed,epochs,train_loss,val_acc,val_qwk,checkpoint_path,status,notes
-EXP-001,2026-10-26T04:26:00Z,v0.1.0-smoke,RetinaFormer (ViT-Base + Adaptive Projection + 8-Qubit VQC),Synthetic Stratified Fundus,42,1,0.0000,0.2000,0.0000,models/hybrid/retinaformer_init.pt,VERIFIED_SMOKE_TEST,Analytical quantum backprop and tensor shape verification pass
-EXP-002,2026-10-26T04:30:00Z,v0.1.0-baseline,Baseline CNN (ResNet-50),Synthetic Stratified Fundus,42,1,0.0000,0.2000,0.0000,models/baseline/resnet50_init.pt,INITIALIZED,Classical baseline architecture ready for supervised training

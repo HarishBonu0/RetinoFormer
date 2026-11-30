@@ -1,3 +1,0 @@
-"""
-Checkpoint module for RetinaFormer.
-"""

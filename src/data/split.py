@@ -1,3 +1,0 @@
-"""
-Split module for RetinaFormer.
-"""

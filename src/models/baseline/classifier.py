@@ -1,3 +1,0 @@
-"""
-Classifier module for RetinaFormer.
-"""

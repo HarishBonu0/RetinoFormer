@@ -1,11 +1,13 @@
-# Main Configuration
+# Main Training & Inference Configuration
 project_name: RetinaFormer
 seed: 42
 device: auto
 
 data:
-  raw_dir: data/raw
-  processed_dir: data/processed
+  manifests_dir: data/manifests
   image_size: [224, 224]
   batch_size: 32
   num_workers: 4
+
+checkpoint:
+  path: models/hybrid/retinaformer_init.pt

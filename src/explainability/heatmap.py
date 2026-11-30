@@ -1,3 +1,0 @@
-"""
-Heatmap module for RetinaFormer.
-"""
